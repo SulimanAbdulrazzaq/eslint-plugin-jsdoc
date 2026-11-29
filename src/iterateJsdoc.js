@@ -180,7 +180,11 @@ import esquery from 'esquery';
  *     tokens?: Partial<import('comment-parser').Tokens>
  *   ) => import('comment-parser').Tokens,
  *   descLines: string[],
- *   postDelims: string[]
+ *   postDelims: string[],
+ *   prefixes: {
+ *     delimiter: string,
+ *     start: string
+ *   }[]
  * ) => import('comment-parser').Line[]} setter
  * @returns {void}
  */
@@ -971,6 +975,13 @@ const getUtils = (
     /** @type {string[]} */
     const postDelims = [];
     /**
+     * @type {{
+     *   delimiter: string,
+     *   start: string
+     * }[]}
+     */
+    const prefixes = [];
+    /**
      * @type {undefined|Integer}
      */
     let startIdx;
@@ -1020,6 +1031,10 @@ const getUtils = (
       }
 
       postDelims.push(postDelimiter);
+      prefixes.push({
+        delimiter,
+        start,
+      });
       descLines.push(description);
       return false;
     });
@@ -1042,6 +1057,7 @@ const getUtils = (
           seedTokens,
           descLines,
           postDelims,
+          prefixes,
         ),
       );
     }
