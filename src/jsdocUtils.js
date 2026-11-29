@@ -1924,6 +1924,17 @@ const isConstructor = (node) => {
 };
 
 /**
+ * @param {import('eslint').Rule.Node} node A method or property, or its
+ *   function
+ * @returns {import('eslint').Rule.Node} The method or property
+ */
+const getMethodOrProperty = (node) => {
+  return node.type === 'MethodDefinition' || node.type === 'Property' ?
+    node :
+    /** @type {import('eslint').Rule.Node} */ (node.parent);
+};
+
+/**
  * @param {import('eslint').Rule.Node|null} node
  * @returns {boolean}
  */
@@ -1933,7 +1944,7 @@ const isGetter = (node) => {
    * @type {import('@typescript-eslint/types').TSESTree.MethodDefinition|
    *   import('@typescript-eslint/types').TSESTree.Property}
    */ (
-    node.parent
+    getMethodOrProperty(node)
   )?.kind === 'get';
 };
 
@@ -1947,7 +1958,7 @@ const isSetter = (node) => {
    * @type {import('@typescript-eslint/types').TSESTree.MethodDefinition|
    *   import('@typescript-eslint/types').TSESTree.Property}
    */(
-    node.parent
+    getMethodOrProperty(node)
   )?.kind === 'set';
 };
 
@@ -2033,15 +2044,13 @@ const exemptSpeciaMethods = (jsdoc, node, context, schema) => {
   isGetter(node) && (
     !checkGetters ||
     checkGetters === 'no-setter' && hasAccessorPair(
-      /** @type {import('./iterateJsdoc.js').Node} */
-      (/** @type {import('./iterateJsdoc.js').Node} */ (node).parent),
+      getMethodOrProperty(/** @type {import('./iterateJsdoc.js').Node} */ (node)),
     )
   ) ||
   isSetter(node) && (
     !checkSetters ||
     checkSetters === 'no-getter' && hasAccessorPair(
-      /** @type {import('./iterateJsdoc.js').Node} */
-      (/** @type {import('./iterateJsdoc.js').Node} */ (node).parent),
+      getMethodOrProperty(/** @type {import('./iterateJsdoc.js').Node} */ (node)),
     )
   );
 };
