@@ -57,6 +57,8 @@ export const buildForbidRuleDefinition = ({
 
     // We are not on the *particular* matching context/comment, so don't assume
     //   we need reporting
+    /* c8 ignore next 3 -- `iterateJsdoc` applies each entry only to its own
+       context; kept as a guard */
     if (!foundContext) {
       return;
     }
