@@ -49,6 +49,16 @@ The following patterns are considered problems:
 
 ````ts
 /**
+ * @import {SomeApi} from 'sth'
+ */
+// Message: import points to package which is not found in dependencies
+
+/**
+ * @import * as pkg from '@sth/pkg'
+ */
+// Message: import points to package which is not found in dependencies
+
+/**
  * @type {null|import('sth').SomeApi}
  */
 // Message: import points to package which is not found in dependencies
@@ -106,6 +116,18 @@ The following patterns are considered problems:
 The following patterns are not considered problems:
 
 ````ts
+/**
+ * @import {ESLint} from 'eslint'
+ */
+
+/**
+ * @import {Options} from './options.js'
+ */
+
+/**
+ * @import './setup.js'
+ */
+
 /**
  * @type {null|import('eslint').ESLint}
  */
