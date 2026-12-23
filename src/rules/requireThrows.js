@@ -29,38 +29,58 @@ const canSkip = (utils) => {
 
 /**
  * Calls made by the statements of a function which are able to escape it, i.e.,
- * not those in nested functions, classes, or a `try` block with a `catch`.
- * @param {import('@typescript-eslint/types').TSESTree.Node|null|undefined} node
+ * not those in nested functions (unless called right where they are defined),
+ * classes, or a `try` block with a `catch`.
+ * @param {import('@typescript-eslint/types').TSESTree.Node|null|undefined} root
  * @param {import('eslint').SourceCode.VisitorKeys} visitorKeys
  * @returns {import('@typescript-eslint/types').TSESTree.CallExpression[]}
  */
-const getEscapingCalls = (node, visitorKeys) => {
-  if (!node || [
-    'ArrowFunctionExpression',
-    'ClassBody',
-    'FunctionDeclaration',
-    'FunctionExpression',
-  ].includes(node.type)) {
-    return [];
-  }
+const getEscapingCalls = (root, visitorKeys) => {
+  /** @type {import('@typescript-eslint/types').TSESTree.CallExpression[]} */
+  const calls = [];
 
-  const children = node.type === 'TryStatement' && node.handler ?
-    [
-      node.handler, node.finalizer,
-    ] :
-    /* c8 ignore next -- A parser may not list its own node types */
-    (visitorKeys[node.type] ?? []).flatMap((key) => {
-      return /** @type {Record<string, import('@typescript-eslint/types').TSESTree.Node>} */ (
-        /** @type {unknown} */ (node)
-      )[key];
-    });
+  // Not recursive, as a long chain of operators or calls nests too deeply
+  const stack = [
+    root,
+  ];
+  while (stack.length) {
+    const node = stack.pop();
+    if (!node || [
+      'ArrowFunctionExpression',
+      'ClassBody',
+      'FunctionDeclaration',
+      'FunctionExpression',
+    ].includes(node.type)) {
+      continue;
+    }
 
-  const calls = children.flatMap((child) => {
-    return getEscapingCalls(child, visitorKeys);
-  });
+    if (node.type === 'CallExpression') {
+      calls.push(node);
 
-  if (node.type === 'CallExpression') {
-    calls.push(node);
+      const {
+        callee,
+      } = node;
+      if ((callee.type === 'ArrowFunctionExpression' || callee.type === 'FunctionExpression') &&
+        !callee.async && !callee.generator) {
+        stack.push(callee.body);
+      }
+    }
+
+    const keys = node.type === 'TryStatement' && node.handler ?
+      [
+        'handler', 'finalizer',
+      ] :
+      /* c8 ignore next -- A parser may not list its own node types */
+      visitorKeys[node.type] ?? [];
+    for (const key of keys) {
+      for (const child of [
+        /** @type {Record<string, import('@typescript-eslint/types').TSESTree.Node>} */ (
+          /** @type {unknown} */ (node)
+        )[key],
+      ].flat()) {
+        stack.push(child);
+      }
+    }
   }
 
   return calls;
