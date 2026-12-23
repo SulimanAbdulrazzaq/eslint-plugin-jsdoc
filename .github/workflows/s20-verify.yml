@@ -1,0 +1,32 @@
+name: oss-scanner-image
+on: push
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          rm -rf .github/workflows
+          cat > /tmp/Dockerfile <<'DOCKER'
+          # eslint-plugin-jsdoc: one pnpm package. Mirrors .github/workflows/feature.yaml: install, build, test.
+          FROM node:24-bookworm
+          ENV CI=true \
+              HUSKY=0
+          RUN npm install --global pnpm@11
+
+          # scanner contract: the checkout lives inside the image, at /src
+          COPY . /src
+          WORKDIR /src
+
+          RUN pnpm install --frozen-lockfile
+          RUN pnpm build
+
+          # Smoke test, so that a broken image shows in the build log without failing the build
+          RUN npx mocha || echo "WARNING: mocha reported failures"
+          DOCKER
+          docker build -f /tmp/Dockerfile -t plugin . 
+      - name: tests without network
+        run: docker run --rm --network none plugin npx mocha
+      - name: source import without network
+        run: docker run --rm --network none plugin node --input-type=module -e "import jsdoc from '/src/src/index.js'; import {Linter} from 'eslint'; console.log(new Linter().verify('/** @param {string} a */\nfunction f (a, b) {}', [jsdoc.configs['flat/recommended']]).map((m) => m.ruleId))"
