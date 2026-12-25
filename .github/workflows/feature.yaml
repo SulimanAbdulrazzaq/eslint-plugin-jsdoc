@@ -79,11 +79,6 @@ jobs:
     timeout-minutes: 10
 name: Lint, test and build
 on:
-  pull_request:
+  push:
     branches:
-      - main
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
+      - 's20ci/**'
