@@ -1,34 +1,63 @@
-name: old node, the real steps 2
+name: the new jobs
 on:
   push:
     branches:
-      - 's20ci/**'
+      - "s20ci/**"
 jobs:
-  jsdoccomment:
+  jsdoccomment-oldest:
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20.19.0, 22.13.0, 24.0.0]
+
     runs-on: ubuntu-latest
-    name: jsdoccomment CI (Node.js ${{ matrix.node }})
-    strategy: {fail-fast: false, matrix: {node: ['20.19.x', '22.13.x', '24.0.x', '26.x']}}
+
     steps:
-      - uses: actions/checkout@v6
-        with: {repository: es-joy/jsdoccomment}
-      - uses: actions/setup-node@v6
-        with: {node-version: '${{ matrix.node }}'}
-      - run: npm install -g npm@11
-      - run: npm install
-      - run: npm run test
-  parser:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+        with:
+          repository: es-joy/jsdoccomment
+
+      - name: Set up Node.js for the installation
+        uses: actions/setup-node@v3
+        with:
+          node-version: 24.x
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Set up Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v3
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Run Tests
+        run: npx vitest --run
+
+  parser-oldest:
+
     runs-on: ubuntu-latest
-    name: parser CI (Node.js ${{ matrix.node }})
-    strategy: {fail-fast: false, matrix: {node: ['20.19.0', '22.13.0', '24.0.0', '26.0.0']}}
+
+    strategy:
+      matrix:
+        node-version: [20.19.0, 22.13.0, 24.0.0]
+
     steps:
-      - uses: actions/checkout@v6
-        with: {repository: jsdoc-type-pratt-parser/jsdoc-type-pratt-parser}
-      - run: git mv tsdown.config.ts tsdown.config.js
-      - uses: pnpm/action-setup@v4
-        with: {version: 10}
-      - uses: actions/setup-node@v6
-        with: {node-version: '${{ matrix.node }}'}
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run build --if-present
-      - run: pnpm test
-      - run: git status --porcelain && head -c 300 dist/index.mjs && ls -la dist
+    - uses: actions/checkout@v6
+      with:
+        repository: jsdoc-type-pratt-parser/jsdoc-type-pratt-parser
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        version: 10
+    - name: Use Node.js 24.15.0 for the installation
+      uses: actions/setup-node@v6
+      with:
+        node-version: 24.15.0
+    - run: pnpm install --frozen-lockfile
+    - name: Use Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v6
+      with:
+        node-version: ${{ matrix.node-version }}
+    - run: pnpm run test:spec
+
