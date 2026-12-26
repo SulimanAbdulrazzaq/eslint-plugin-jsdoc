@@ -1,4 +1,4 @@
-name: old node, the real steps
+name: old node, the real steps 2
 on:
   push:
     branches:
@@ -13,6 +13,7 @@ jobs:
         with: {repository: es-joy/jsdoccomment}
       - uses: actions/setup-node@v6
         with: {node-version: '${{ matrix.node }}'}
+      - run: npm install -g npm@11
       - run: npm install
       - run: npm run test
   parser:
@@ -22,6 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with: {repository: jsdoc-type-pratt-parser/jsdoc-type-pratt-parser}
+      - run: git mv tsdown.config.ts tsdown.config.js
       - uses: pnpm/action-setup@v4
         with: {version: 10}
       - uses: actions/setup-node@v6
@@ -29,26 +31,4 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build --if-present
       - run: pnpm test
-  plugin:
-    runs-on: ubuntu-latest
-    name: plugin CI (Node.js ${{ matrix.node }}, ESLint ${{ matrix.eslint }}, standalone ${{ matrix.standalone }})
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['20.19.0', '22.13.0', '24.0.0', '26']
-        eslint: ['10']
-        standalone: [true]
-        include:
-          - {node: '20.19.0', eslint: '9', standalone: true}
-          - {node: '20.19.0', eslint: '10', standalone: false}
-          - {node: '22.13.0', eslint: '10', standalone: false}
-    steps:
-      - uses: pnpm/action-setup@v4
-        with: {version: latest, standalone: '${{ matrix.standalone }}'}
-      - uses: actions/checkout@v6
-        with: {repository: gajus/eslint-plugin-jsdoc, fetch-depth: 0}
-      - uses: actions/setup-node@v6
-        with: {node-version: '${{ matrix.node }}'}
-      - run: pnpm install
-      - run: pnpm add -D eslint@${{ matrix.eslint }}
-      - run: pnpm test
+      - run: git status --porcelain && head -c 300 dist/index.mjs && ls -la dist
