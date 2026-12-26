@@ -1,4 +1,4 @@
-name: old node
+name: old node, other packages
 on:
   push:
     branches:
@@ -6,35 +6,23 @@ on:
 jobs:
   suite:
     runs-on: ubuntu-latest
-    name: Test suite (Node.js ${{ matrix.node }})
-    timeout-minutes: 10
+    name: ${{ matrix.p.name }} (Node.js ${{ matrix.node }})
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
         node: ['20.19.0', '22.13.0', '24.0.0']
+        p:
+          - {name: jsdoccomment, repo: es-joy/jsdoccomment, build: 'true', test: 'node node_modules/vitest/vitest.mjs --run'}
+          - {name: parser, repo: jsdoc-type-pratt-parser/jsdoc-type-pratt-parser, build: 'pnpm exec tsdown', test: 'node node_modules/mocha/bin/mocha.js'}
+          - {name: escodegen, repo: es-joy/escodegen, build: 'pnpm exec rollup -c', test: 'node node_modules/mocha/bin/mocha.js --require chai/register-expect.js test/*.js --timeout 100000'}
+          - {name: esutils, repo: es-joy/esutils, build: 'pnpm exec rollup -c', test: 'node node_modules/mocha/bin/mocha.js --require @babel/register --require chai/register-expect.js test/**'}
     steps:
       - uses: actions/checkout@v6
+        with: {repository: '${{ matrix.p.repo }}'}
       - uses: actions/setup-node@v6
-        with: {node-version: '22.22.2'}
-      - run: npm i -g pnpm@11 && pnpm install --ignore-scripts
-      - uses: actions/setup-node@v6
-        with: {node-version: '${{ matrix.node }}'}
-      - run: node -v && node node_modules/mocha/bin/mocha.js
-  user:
-    runs-on: ubuntu-latest
-    name: As a user (Node.js ${{ matrix.node }})
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['20.19.0', '22.13.0']
-    steps:
+        with: {node-version: '24.15.0'}
+      - run: npm i -g pnpm@11 && pnpm install --ignore-scripts && ${{ matrix.p.build }}
       - uses: actions/setup-node@v6
         with: {node-version: '${{ matrix.node }}'}
-      - run: |
-          node -v; mkdir t && cd t && npm init -y > /dev/null && npm i eslint@10 eslint-plugin-jsdoc@65.10.3
-          printf '/** Adds. @foo x */\nfunction q (a) { return a; }\n' > a.js
-          printf 'import jsdoc from "eslint-plugin-jsdoc";\nexport default [jsdoc.configs["flat/recommended"]];\n' > eslint.config.mjs
-          printf 'const jsdoc = require("eslint-plugin-jsdoc");\nconst p = jsdoc.default ?? jsdoc;\nmodule.exports = [p.configs["flat/recommended"]];\n' > cjs.config.cjs
-          echo "== import"; npx eslint a.js || true
-          echo "== require"; npx eslint -c cjs.config.cjs a.js || true
+      - run: node -v && ${{ matrix.p.test }}
