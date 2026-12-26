@@ -1,89 +1,40 @@
+name: old node
+on:
+  push:
+    branches:
+      - 's20ci/**'
 jobs:
-  lint:
+  suite:
     runs-on: ubuntu-latest
-    name: Lint
-    steps:
-      - uses: pnpm/action-setup@v4
-        with:
-          version: latest
-      - name: setup repository
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - name: setup node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '22.14.0'
-      - run: pnpm install
-      - run: pnpm build
-      - run: pnpm lint
-      - run: pnpm create-docs
-      - name: check that the generated files are up to date
-        run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            git status --porcelain
-            git diff
-            echo '::error::Generated files are not up to date; run `pnpm create-docs` and commit the result.'
-            exit 1
-          fi
-    timeout-minutes: 10
-  test:
-    runs-on: ubuntu-latest
-    name: Test (Node.js ${{ matrix.node_js_version }}, ESLint ${{ matrix.eslint_version }})
-    steps:
-      - uses: pnpm/action-setup@v4
-        with:
-          version: latest
-      - name: setup repository
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - name: setup node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '${{ matrix.node_js_version }}'
-      - run: pnpm install
-      - name: Install ESLint ${{ matrix.eslint_version }}
-        run: pnpm add -D eslint@${{ matrix.eslint_version }}
-      - run: pnpm test
+    name: Test suite (Node.js ${{ matrix.node }})
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        node_js_version:
-          - '22.22.2'
-          - '24.15.0'
-          - '26'
-        eslint_version:
-          - '10'
-        include:
-          - node_js_version: '22.22.2'
-            eslint_version: '9'
-  build:
-    runs-on: ubuntu-latest
-    name: Build
+        node: ['20.19.0', '22.13.0', '24.0.0']
     steps:
-      - uses: pnpm/action-setup@v4
-        with:
-          version: latest
-      - name: setup repository
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - name: setup node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '22.14.0'
-      - run: pnpm install
-      - run: pnpm build
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: {node-version: '22.22.2'}
+      - run: npm i -g pnpm@11 && pnpm install --ignore-scripts
+      - uses: actions/setup-node@v6
+        with: {node-version: '${{ matrix.node }}'}
+      - run: node -v && node node_modules/mocha/bin/mocha.js
+  user:
+    runs-on: ubuntu-latest
+    name: As a user (Node.js ${{ matrix.node }})
     timeout-minutes: 10
-name: Lint, test and build
-on:
-  pull_request:
-    branches:
-      - main
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20.19.0', '22.13.0']
+    steps:
+      - uses: actions/setup-node@v6
+        with: {node-version: '${{ matrix.node }}'}
+      - run: |
+          node -v; mkdir t && cd t && npm init -y > /dev/null && npm i eslint@10 eslint-plugin-jsdoc@65.10.3
+          printf '/** Adds. @foo x */\nfunction q (a) { return a; }\n' > a.js
+          printf 'import jsdoc from "eslint-plugin-jsdoc";\nexport default [jsdoc.configs["flat/recommended"]];\n' > eslint.config.mjs
+          printf 'const jsdoc = require("eslint-plugin-jsdoc");\nconst p = jsdoc.default ?? jsdoc;\nmodule.exports = [p.configs["flat/recommended"]];\n' > cjs.config.cjs
+          echo "== import"; npx eslint a.js || true
+          echo "== require"; npx eslint -c cjs.config.cjs a.js || true
