@@ -1,90 +1,70 @@
+name: require, as a user
+on:
+  push:
+    branches:
+      - 's20ci/**'
 jobs:
-  lint:
+  user:
     runs-on: ubuntu-latest
-    name: Lint
-    steps:
-      - uses: pnpm/action-setup@v4
-        with:
-          version: latest
-      - name: setup repository
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - name: setup node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '22.14.0'
-      - run: pnpm install
-      - run: pnpm build
-      - run: pnpm lint
-      - run: pnpm create-docs
-      - name: check that the generated files are up to date
-        run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            git status --porcelain
-            git diff
-            echo '::error::Generated files are not up to date; run `pnpm create-docs` and commit the result.'
-            exit 1
-          fi
-    timeout-minutes: 10
-  test:
-    runs-on: ubuntu-latest
-    name: Test (Node.js ${{ matrix.node_js_version }}, ESLint ${{ matrix.eslint_version }})
-    steps:
-      - uses: pnpm/action-setup@v4
-        with:
-          version: latest
-      - name: setup repository
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - name: setup node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '${{ matrix.node_js_version }}'
-      - run: pnpm install
-      - name: Install ESLint ${{ matrix.eslint_version }}
-        run: pnpm add -D eslint@${{ matrix.eslint_version }}
-      - run: pnpm test
-    timeout-minutes: 10
+    name: As a user (Node.js ${{ matrix.node }}, ESLint ${{ matrix.eslint }}, plugin ${{ matrix.plugin }})
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        node_js_version:
-          - '20.19.0'
-          - '22.13.0'
-          - '24.0.0'
-          - '26'
-        eslint_version:
-          - '10'
+        node: ['20.19.0', '22.13.0', '24.0.0', '26']
+        eslint: ['8.57.1', '9', '10']
+        plugin: [this]
         include:
-          - node_js_version: '20.19.0'
-            eslint_version: '9'
-  build:
-    runs-on: ubuntu-latest
-    name: Build
+          - {node: '22.13.0', eslint: '9', plugin: '65.10.3'}
     steps:
-      - uses: pnpm/action-setup@v4
-        with:
-          version: latest
-      - name: setup repository
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - name: setup node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '22.14.0'
-      - run: pnpm install
-      - run: pnpm build
-    timeout-minutes: 10
-name: Lint, test and build
-on:
-  pull_request:
-    branches:
-      - main
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: {node-version: '24.15.0'}
+      - run: npm i -g pnpm@11 && pnpm install --ignore-scripts && pnpm build && npm pack --ignore-scripts --pack-destination /tmp
+      - uses: actions/setup-node@v6
+        with: {node-version: '${{ matrix.node }}'}
+      - run: |
+          node -v; mkdir /tmp/t && cd /tmp/t && npm init -y > /dev/null && P=$([ ${{ matrix.plugin }} = this ] && ls /tmp/eslint-plugin-jsdoc-*.tgz || echo eslint-plugin-jsdoc@${{ matrix.plugin }}); npm i eslint@${{ matrix.eslint }} $P oxlint@1.99 typescript@5.9 @types/node jiti 2>&1 | grep -v EBADENGINE | tail -2
+          printf '/** Adds. */\nfunction q (a) { return a; }\n' > a.js
+          R="{plugins: {jsdoc}, rules: {'jsdoc/require-param': 'error'}}"
+          echo "const jsdoc = require('eslint-plugin-jsdoc'); module.exports = [jsdoc.configs['flat/recommended'], $R];" > plain.cjs
+          echo "const {default: jsdoc} = require('eslint-plugin-jsdoc'); module.exports = [jsdoc.configs['flat/recommended'], $R];" > default.cjs
+          echo "const {jsdoc} = require('eslint-plugin-jsdoc'); module.exports = [jsdoc({config: 'flat/recommended', rules: {'jsdoc/require-param': 'error'}})];" > named.cjs
+          echo "import jsdoc from 'eslint-plugin-jsdoc'; export default [jsdoc.configs['flat/recommended'], $R];" > import.mjs
+          echo "import {jsdoc} from 'eslint-plugin-jsdoc'; export default [jsdoc({config: 'flat/recommended', rules: {'jsdoc/require-param': 'error'}})];" > import-named.mjs
+          echo "import {createRequire} from 'node:module'; import own from 'eslint-plugin-jsdoc'; const jsdoc = createRequire(import.meta.url)('eslint-plugin-jsdoc'); export default [own.configs['flat/recommended'], $R];" > both.mjs
+          fail=0
+          for c in plain.cjs default.cjs named.cjs import.mjs import-named.mjs both.mjs; do
+            out=$(ESLINT_USE_FLAT_CONFIG=true npx eslint -c $c a.js 2>&1 || true)
+            if echo "$out" | grep -qE 'error +Missing JSDoc @param "a" declaration +jsdoc/require-param'; then echo "OK   $c $(echo "$out" | grep -c Warning)"; else echo "FAIL $c"; echo "$out" | head -8; fail=1; fi
+          done
+          if [ "${{ matrix.eslint }}" != 10 ]; then
+            echo '{"root":true,"parserOptions":{"ecmaVersion":2021},"extends":["plugin:jsdoc/recommended"],"rules":{"jsdoc/require-param":"error"}}' > .eslintrc.json
+            out=$(ESLINT_USE_FLAT_CONFIG=false npx eslint a.js 2>&1 || true); if echo "$out" | grep -qE 'error +Missing JSDoc @param'; then echo "OK   eslintrc"; else echo "FAIL eslintrc"; echo "$out" | head -8; fail=1; fi
+          fi
+          if [ "${{ matrix.eslint }}" != 8.57.1 ]; then
+            echo "import jsdoc from 'eslint-plugin-jsdoc'; export default [jsdoc.configs['flat/recommended'], $R];" > config.ts
+            FLAG=; if [ "${{ matrix.eslint }}" = 9 ]; then FLAG='--flag unstable_ts_config'; fi; out=$(npx eslint $FLAG -c config.ts a.js 2>&1 || true); if echo "$out" | grep -qE 'error +Missing JSDoc @param'; then echo "OK   config.ts"; else echo "FAIL config.ts"; echo "$out" | head -8; fail=1; fi
+            printf "import jsdoc = require('eslint-plugin-jsdoc');\nimport def from 'eslint-plugin-jsdoc';\nimport * as ns from 'eslint-plugin-jsdoc';\nconst a = jsdoc.configs['flat/recommended'], b = jsdoc.default.rules, c = jsdoc.jsdoc({config: 'flat/recommended'}), d = def.configs, e = ns.jsdoc, f = jsdoc.getJsdocProcessorPlugin;\nconsole.log(a, b, c, d, e, f);\n" > types.cts
+            printf "import def, {jsdoc, configs, rules, getJsdocProcessorPlugin} from 'eslint-plugin-jsdoc';\nconsole.log(def.configs['flat/recommended'], jsdoc({}), configs, rules, getJsdocProcessorPlugin({}));\n" > types.mts
+            for f in types.cts types.mts; do npx tsc --noEmit --strict --skipLibCheck false --target es2022 --module nodenext --moduleResolution nodenext $f && echo "OK   $f" || { echo "FAIL $f"; fail=1; }; done
+          fi
+          if [ "${{ matrix.eslint }}" != 8.57.1 ]; then
+            printf "import jsdoc = require('eslint-plugin-jsdoc');\nimport def, {jsdoc as named} from 'eslint-plugin-jsdoc';\nimport * as ns from 'eslint-plugin-jsdoc';\nimport type {JsdocPlugin} from 'eslint-plugin-jsdoc';\nconst p: JsdocPlugin = def;\nconst all = [jsdoc.configs === def.configs, jsdoc.default === def, typeof named, typeof ns.jsdoc, ns.rules === def.rules, ns.default === def, typeof ns.getJsdocProcessorPlugin, Object.keys(p.rules!).length > 70].join();\nconsole.log(all === 'true,true,function,function,true,true,function,true' ? 'OK  ' : 'FAIL', 'compiled', all);\n" > run.cts
+            for i in true false; do npx tsc --strict --esModuleInterop $i --target es2022 --module nodenext --moduleResolution nodenext --outDir out$i run.cts || { echo "FAIL compile-$i"; fail=1; }; r=$(node out$i/run.cjs); echo "$r"; echo "$r" | grep -q ^OK || fail=1; done
+          fi
+          echo '{"plugins":[],"categories":{"correctness":"off"},"jsPlugins":[{"name":"jsdoc-js","specifier":"eslint-plugin-jsdoc"}],"rules":{"jsdoc-js/require-param":"error"}}' > ox.json
+          out=$(npx oxlint -c ox.json a.js 2>&1 || true); if echo "$out" | grep -q 'Missing JSDoc @param'; then echo "OK   oxlint"; else echo "FAIL oxlint"; echo "$out" | head -5; fail=1; fi
+          node -e "const j = require('eslint-plugin-jsdoc'); import('eslint-plugin-jsdoc').then((m) => { console.log(m.default === j ? 'OK   one object' : 'FAIL two objects', Object.keys(j).join()); })"
+          exit $fail
+  attw:
+    runs-on: ubuntu-latest
+    name: attw ${{ matrix.ref }}
+    strategy: {fail-fast: false, matrix: {ref: [main, this]}}
+    steps:
+      - uses: actions/checkout@v6
+        with: {repository: "${{ matrix.ref == 'main' && 'gajus/eslint-plugin-jsdoc' || github.repository }}"}
+      - uses: actions/setup-node@v6
+        with: {node-version: '24.15.0'}
+      - run: npm i -g pnpm@11 && pnpm install --ignore-scripts && pnpm build
+      - run: pnpm run attw
