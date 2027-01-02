@@ -695,6 +695,12 @@ function quux () {}
 function quux () {}
 // "jsdoc/require-description-complete-sentence": ["error"|"warn", {"abbreviations":["e.g.","ex."]}]
 // Message: Sentences should start with an uppercase character.
+
+/**
+ * @deprecated "foo" is not used anymore
+ */
+function quux () {}
+// Message: Sentences must end with a period.
 ````
 
 
@@ -1249,5 +1255,12 @@ function quux () {}
  */
 function quux () {}
 // "jsdoc/require-description-complete-sentence": ["error"|"warn", {"abbreviations":["e.g."]}]
+
+/**
+ * @description "foo" is an option.
+ * @deprecated "foo" is not used anymore.
+ * @todo [foo] has to be removed.
+ */
+function quux () {}
 ````
 

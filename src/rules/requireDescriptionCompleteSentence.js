@@ -401,6 +401,24 @@ export default iterateJsdoc(({
     return /** @type {string} */ (utils.getTagDescription(tag)).replaceAll('\r', '');
   };
 
+  /**
+   * The text of a tag without a name. Its first word is parsed as one, and
+   *   `tag.name` lacks the quotes or brackets around it (`"foo"` or `[foo]`)
+   * @param {import('comment-parser').Spec} tag
+   * @returns {string}
+   */
+  const getTagText = (tag) => {
+    const firstWord = tag.source.map(({
+      tokens: {
+        name,
+      },
+    }) => {
+      return name;
+    }).join('');
+
+    return `${firstWord} ${getTagDescription(tag)}`.trim();
+  };
+
   let {
     description,
   } = utils.getDescription();
@@ -442,8 +460,7 @@ export default iterateJsdoc(({
   }
 
   utils.forEachPreferredTag('description', (matchingJsdocTag) => {
-    const desc = `${matchingJsdocTag.name} ${getTagDescription(matchingJsdocTag)}`.trim();
-    validateDescription(desc, report, jsdocNode, abbreviationsRegex, sourceCode, matchingJsdocTag, newlineBeforeCapsAssumesBadSentenceEnd, getTagLine(matchingJsdocTag), getTagStart(matchingJsdocTag));
+    validateDescription(getTagText(matchingJsdocTag), report, jsdocNode, abbreviationsRegex, sourceCode, matchingJsdocTag, newlineBeforeCapsAssumesBadSentenceEnd, getTagLine(matchingJsdocTag), getTagStart(matchingJsdocTag));
   }, true);
 
   const {
@@ -469,7 +486,7 @@ export default iterateJsdoc(({
   });
 
   tagsWithoutNames.some((tag) => {
-    const desc = addInlineTag(tag, `${tag.name} ${getTagDescription(tag)}`.trim());
+    const desc = addInlineTag(tag, getTagText(tag));
 
     return validateDescription(desc, report, jsdocNode, abbreviationsRegex, sourceCode, tag, newlineBeforeCapsAssumesBadSentenceEnd, getTagLine(tag), getTagStart(tag));
   });
