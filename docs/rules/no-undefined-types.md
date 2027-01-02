@@ -582,6 +582,31 @@ function corge () {
 }
 // Settings: {"jsdoc":{"mode":"typescript"}}
 // Message: The type 'Local' is undefined.
+
+/**
+ * @template T
+ * @param {T} value
+ */
+function Box (value) {
+  this.value = value;
+}
+
+/**
+ * @returns {T}
+ */
+Box.create = function () {};
+
+/**
+ * @type {T}
+ */
+Box.defaults.size = 5;
+
+/**
+ * @returns {T}
+ */
+Other.prototype.get = function () {};
+// Settings: {"jsdoc":{"mode":"typescript"}}
+// Message: The type 'T' is undefined.
 ````
 
 
@@ -1759,5 +1784,58 @@ function quux () {
    */
 }
 // Settings: {"jsdoc":{"mode":"typescript"}}
+
+/**
+ * @template T
+ * @param {T} value
+ */
+function Box (value) {
+  this.value = value;
+}
+
+/**
+ * @returns {T}
+ */
+Box.prototype.get = function () {
+  return this.value;
+};
+
+Box.prototype.set = /** @param {T} value */ function (value) {
+  this.value = value;
+};
+// Settings: {"jsdoc":{"mode":"typescript"}}
+
+(function () {
+  /**
+   * @template T
+   * @param {T} value
+   */
+  var Box = function (value) {
+    this.value = value;
+  };
+
+  Box.prototype = {
+    /** @type {T} */
+    value: null,
+    /** @returns {T} */
+    get () {
+      return this.value;
+    },
+  };
+})();
+// Settings: {"jsdoc":{"mode":"typescript"}}
+
+/**
+ * @constructor
+ * @template K, V
+ */
+structs.Map = function () {};
+
+/**
+ * @param {K} key
+ * @return {V}
+ */
+structs.Map.prototype.get = function (key) {};
+// Settings: {"jsdoc":{"mode":"closure"}}
 ````
 

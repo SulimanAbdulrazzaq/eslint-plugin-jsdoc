@@ -253,6 +253,7 @@ const stripPseudoTypes = (str) => {
 
 /**
  * @typedef {{
+ *   assignedValues: Map<string, import('estree').Expression>,
  *   closedTypes: Set<string>,
  *   globals: string[],
  *   imports: string[],
@@ -884,6 +885,17 @@ export default iterateJsdoc(({
       .concat(settings.mode === 'typescript' ? typescriptGlobals : []));
 
     return {
+      // By what they are assigned to at the top level, e.g., `ns.Ctor`
+      assignedValues: new Map(sourceCode.ast.body.flatMap((statement) => {
+        return statement.type === 'ExpressionStatement' &&
+          statement.expression.type === 'AssignmentExpression' ?
+          [
+            [
+              sourceCode.getText(statement.expression.left), statement.expression.right,
+            ],
+          ] :
+          [];
+      })),
       closedTypes,
       globals,
       imports,
@@ -907,20 +919,6 @@ export default iterateJsdoc(({
   /** @type {FileTypes} */
   const fileTypes = state.fileTypes;
 
-  // `currentScope` may be `null` or `Program`, so in such a case,
-  //  we look to present tags instead
-  const templateTags = ancestorNodes.length ?
-    ancestorNodes.flatMap((ancestorNode) => {
-      return getTemplateTags(ancestorNode);
-    }) :
-    // We err on the side of being too aggressive; checking only
-    //   present tags is not sufficient
-    fileTypes.templateTags;
-
-  const closureGenericTypes = templateTags.flatMap((tag) => {
-    return utils.parseClosureTemplateTag(tag);
-  });
-
   // A block which is not attached to a node is in the scope of the node around it
   const scopeNode = node ?? sourceCode.getNodeByRangeIndex(jsdocNode.range[0]);
   const nodeScope = scopeNode && (
@@ -930,6 +928,69 @@ export default iterateJsdoc(({
     // @ts-expect-error ESLint 8
     context.getScope()
   );
+
+  /**
+   * The constructor whose prototype gets the documented function or property,
+   *   as in `Ctor.prototype.method = function () {}` or
+   *   `Ctor.prototype = {method () {}}`. Its templates are in scope there, as
+   *   those of a class are for its members.
+   * @returns {import('estree').Node|undefined}
+   */
+  const getPrototypeConstructor = () => {
+    const isProperty = node?.type === 'Property';
+    const parentNode = isProperty ? node.parent.parent : node?.parent;
+    const assignment = node?.type === 'ExpressionStatement' ? node.expression : parentNode;
+    if (assignment?.type !== 'AssignmentExpression') {
+      return undefined;
+    }
+
+    const prototype = isProperty || assignment.left.type !== 'MemberExpression' ?
+      assignment.left :
+      assignment.left.object;
+    if (
+      prototype.type !== 'MemberExpression' ||
+      prototype.property.type !== 'Identifier' ||
+      prototype.property.name !== 'prototype'
+    ) {
+      return undefined;
+    }
+
+    const {
+      object: ctor,
+    } = prototype;
+    if (ctor.type !== 'Identifier') {
+      return fileTypes.assignedValues.get(sourceCode.getText(ctor));
+    }
+
+    for (let scope = nodeScope; scope; scope = scope.upper) {
+      const definition = scope.set.get(ctor.name)?.defs[0]?.node;
+      if (definition) {
+        return 'init' in definition && definition.init || definition;
+      }
+    }
+
+    return undefined;
+  };
+
+  // `currentScope` may be `null` or `Program`, so in such a case,
+  //  we look to present tags instead
+  const templateTags = ancestorNodes.length ?
+    [
+      ...ancestorNodes,
+      getPrototypeConstructor(),
+    ].flatMap((ancestorNode) => {
+      return ancestorNode ?
+        getTemplateTags(/** @type {import('eslint').Rule.Node} */ (ancestorNode)) :
+        [];
+    }) :
+    // We err on the side of being too aggressive; checking only
+    //   present tags is not sufficient
+    fileTypes.templateTags;
+
+  const closureGenericTypes = templateTags.flatMap((tag) => {
+    return utils.parseClosureTemplateTag(tag);
+  });
+
   const runtimeIdentifiers = fileTypes.runtimeIdentifiers.get(nodeScope) ?? getValidRuntimeIdentifiers(nodeScope);
   fileTypes.runtimeIdentifiers.set(nodeScope, runtimeIdentifiers);
 
@@ -1186,7 +1247,11 @@ export default iterateJsdoc(({
       return;
     }
 
-    const allComments = context.sourceCode.getAllComments();
+    const {
+      // @ts-expect-error ESLint < 8.40
+      sourceCode = /** @type {import('eslint').SourceCode} */ (context.getSourceCode()),
+    } = context;
+    const allComments = sourceCode.getAllComments();
     const comments = allComments
       .filter((comment) => {
         return (/^\*[^*]/v).test(comment.value);

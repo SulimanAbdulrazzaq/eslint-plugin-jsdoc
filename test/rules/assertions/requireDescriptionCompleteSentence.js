@@ -1805,6 +1805,26 @@ export default /** @type {import('../index.js').TestCases} */ ({
         function quux () {}
       `,
     },
+    {
+      code: `
+        /**
+         * @deprecated "foo" is not used anymore
+         */
+        function quux () {}
+      `,
+      errors: [
+        {
+          line: 3,
+          message: 'Sentences must end with a period.',
+        },
+      ],
+      output: `
+        /**
+         * @deprecated "foo" is not used anymore.
+         */
+        function quux () {}
+      `,
+    },
   ],
   valid: [
     {
@@ -2494,6 +2514,29 @@ export default /** @type {import('../index.js').TestCases} */ ({
     },
     {
       code: `
+        /**
+         * # My module
+         *
+         *
+         * @module my-module
+         */
+      `,
+    },
+    {
+      code: `
+        /**
+         * # Overview
+         *
+         *
+         * ## Details
+         *
+         *
+         */
+        function quux () {}
+      `,
+    },
+    {
+      code: `
         /** {@inheritDoc SomeClass} */
       `,
     },
@@ -2650,6 +2693,16 @@ export default /** @type {import('../index.js').TestCases} */ ({
           ],
         },
       ],
+    },
+    {
+      code: `
+        /**
+         * @description "foo" is an option.
+         * @deprecated "foo" is not used anymore.
+         * @todo [foo] has to be removed.
+         */
+        function quux () {}
+      `,
     },
   ],
 });

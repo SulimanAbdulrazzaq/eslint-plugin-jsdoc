@@ -7,10 +7,14 @@ import {
 import {
   Linter,
 } from 'eslint';
+import {
+  parser,
+} from 'typescript-eslint';
 
 /**
- * The rule with what ESLint 7 gives it: no `context.languageOptions`, and
- *   `getScope` on the context instead of the `SourceCode`.
+ * The rule with what ESLint 7 gives it: no `context.languageOptions`, no
+ *   `context.sourceCode`, and `getScope` on the context instead of the
+ *   `SourceCode`.
  * @param {import('eslint').Rule.RuleModule} rule
  * @returns {import('eslint').Rule.RuleModule}
  */
@@ -21,21 +25,28 @@ const asInEslint7 = (rule) => {
         sourceCode,
       } = context;
 
+      const oldSourceCode = Object.create(sourceCode, {
+        getScope: {
+          value: undefined,
+        },
+      });
+
       return rule.create(Object.create(context, {
         getScope: {
           value () {
             return sourceCode.scopeManager.globalScope;
           },
         },
+        getSourceCode: {
+          value () {
+            return oldSourceCode;
+          },
+        },
         languageOptions: {
           value: undefined,
         },
         sourceCode: {
-          value: Object.create(sourceCode, {
-            getScope: {
-              value: undefined,
-            },
-          }),
+          value: undefined,
         },
       }));
     },
@@ -44,22 +55,76 @@ const asInEslint7 = (rule) => {
 };
 
 describe('ESLint 7', () => {
+  const code = `
+    /**
+     * @param {Missing} a
+     * @param {import('eslint').Linter} b
+     */
+    function quux (a, b) {}
+  `;
+
   for (const [
     ruleName,
-    expected,
+    testCase,
   ] of Object.entries({
-      'no-undefined-types': 'The type \'Missing\' is undefined.',
-      'prefer-import-tag': 'Inline `import()` found; prefer `@import`',
+      'no-undefined-types': {
+        code,
+        expected: 'The type \'Missing\' is undefined.',
+        options: [
+          {
+            checkUsedTypedefs: true,
+          },
+        ],
+      },
+      'no-unnecessary-type-assertion': {
+        code: `
+          /** @type {string} */
+          const a = 'x';
+        `,
+        expected: 'The @type tag declaring "string" is redundant as TypeScript infers it automatically.',
+        languageOptions: {
+          parser,
+          parserOptions: {
+            projectService: {
+              allowDefaultProject: [
+                '*.js',
+              ],
+            },
+            tsconfigRootDir: import.meta.dirname,
+          },
+        },
+        options: [],
+      },
+      'prefer-import-tag': {
+        code,
+        expected: 'Inline `import()` found; prefer `@import`',
+        options: [],
+      },
+      'require-throws': {
+        code: `
+          /**
+           * @throws {Error} Always
+           */
+          function fail () { throw new Error('x'); }
+
+          /** Saves. */
+          function save () { fail(); }
+        `,
+        expected: 'Missing JSDoc @throws declaration.',
+        languageOptions: {
+          sourceType: /** @type {const} */ ('script'),
+        },
+        options: [
+          {
+            checkLocalCalls: true,
+          },
+        ],
+      },
     })) {
     it(`runs \`${ruleName}\``, () => {
-      const messages = new Linter().verify(`
-        /**
-         * @param {Missing} a
-         * @param {import('eslint').Linter} b
-         */
-        function quux (a, b) {}
-      `, [
+      const messages = new Linter().verify(testCase.code, [
         {
+          languageOptions: 'languageOptions' in testCase ? testCase.languageOptions : {},
           plugins: {
             jsdoc: {
               rules: {
@@ -72,17 +137,21 @@ describe('ESLint 7', () => {
             },
           },
           rules: {
-            [`jsdoc/${ruleName}`]: 'error',
+            [`jsdoc/${ruleName}`]: [
+              'error', ...testCase.options,
+            ],
           },
         },
-      ]);
+      ], {
+        filename: 'dummy.js',
+      });
 
       expect(messages.map(({
         message,
       }) => {
         return message;
       })).to.deep.equal([
-        expected,
+        testCase.expected,
       ]);
     });
   }
