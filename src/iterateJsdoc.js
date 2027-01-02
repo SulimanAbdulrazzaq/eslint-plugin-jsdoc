@@ -765,6 +765,7 @@ const getBasicUtils = (context, settings) => {
  * }} [data]
  * @param {import('eslint').Rule.SuggestionReportDescriptor[]} [suggest]
  * @param {string} [word] The wrong word, to mark only this one
+ * @param {import('./utils/getReportLocation.js').WordPosition} [wordPosition]
  * @returns {void}
  */
 
@@ -2512,7 +2513,7 @@ const makeReport = (context, commentNode, jsdoc, {
 
   /** @type {Report} */
   const report = (
-    message, fix = null, jsdocLoc = null, data = undefined, suggest = undefined, word = undefined,
+    message, fix = null, jsdocLoc = null, data = undefined, suggest = undefined, word = undefined, wordPosition = undefined,
   ) => {
     let loc;
 
@@ -2574,6 +2575,7 @@ const makeReport = (context, commentNode, jsdoc, {
           source: originals?.get(jsdocLoc)?.source ??
             ('source' in jsdocLoc ? jsdocLoc.source : undefined),
           word,
+          wordPosition,
         });
       }
     }

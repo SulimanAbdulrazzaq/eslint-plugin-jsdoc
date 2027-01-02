@@ -242,7 +242,8 @@ export default iterateJsdoc(({
      *   inlineTags: string[],
      *   jsxTags: boolean,
      *   typed: boolean
-     }} */ {
+     }}
+     */ {
       definedTags = [],
       enableFixer = true,
       inlineTags = [
@@ -708,9 +709,17 @@ export default iterateJsdoc(({
     }
   }
 
-  for (const inlineTag of utils.getInlineTags()) {
+  const allInlineTags = utils.getInlineTags();
+  for (const [
+    idx,
+    inlineTag,
+  ] of allInlineTags.entries()) {
     if (!inlineTags.includes(inlineTag.tag)) {
-      report(`Invalid JSDoc inline tag name "${inlineTag.tag}"`, null, inlineTag, undefined, undefined, `{@${inlineTag.tag}`);
+      report(`Invalid JSDoc inline tag name "${inlineTag.tag}"`, null, inlineTag, undefined, undefined, `{@${inlineTag.tag}`, {
+        skip: allInlineTags.slice(0, idx).filter((earlierTag) => {
+          return earlierTag.tag === inlineTag.tag;
+        }).length,
+      });
     }
   }
 }, {

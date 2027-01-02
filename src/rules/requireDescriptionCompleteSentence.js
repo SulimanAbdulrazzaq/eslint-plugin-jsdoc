@@ -1,4 +1,7 @@
 import iterateJsdoc from '../iterateJsdoc.js';
+import {
+  countWord,
+} from '../utils/getReportLocation.js';
 import escapeStringRegexp from 'escape-string-regexp';
 
 const otherDescriptiveTags = new Set([
@@ -137,6 +140,43 @@ const addInlineTag = (tag, desc) => {
 };
 
 /**
+ * @param {string[]} paragraphs
+ * @param {import('comment-parser').Line[]} source
+ * @returns {(import('../iterateJsdoc.js').Integer|undefined)[]} The line of each
+ *   paragraph in the source
+ */
+const getParagraphLines = (paragraphs, source) => {
+  let inCode = false;
+  const lines = source.map(({
+    tokens,
+  }) => {
+    const text = `${tokens.type}${tokens.postType}${tokens.name}${tokens.postName}${tokens.description}`;
+    const isFence = (/^\s*```/v).test(text);
+    const isSkipped = inCode || (/^\s*#/v).test(text);
+    if (isFence) {
+      inCode = !inCode;
+    }
+
+    return isSkipped ? '' : text;
+  });
+
+  let nextLine = 0;
+  return paragraphs.map((paragraph) => {
+    const paragraphLines = paragraph.trim().split('\n');
+    const line = lines.findIndex((text, idx) => {
+      return idx >= nextLine && text.includes(paragraphLines[0].trim());
+    });
+    if (line === -1) {
+      return undefined;
+    }
+
+    nextLine = line + paragraphLines.length;
+
+    return line;
+  });
+};
+
+/**
  * @param {string} description
  * @param {import('../iterateJsdoc.js').Report} reportOrig
  * @param {import('eslint').Rule.Node} jsdocNode
@@ -145,6 +185,8 @@ const addInlineTag = (tag, desc) => {
  * @param {import('comment-parser').Spec|{
  *   line: import('../iterateJsdoc.js').Integer
  * }} tag
+ * @param {import('comment-parser').Line[]} source The lines of the tag, or else
+ *   of the block
  * @param {boolean} newlineBeforeCapsAssumesBadSentenceEnd
  * @param {import('../iterateJsdoc.js').Integer} fromLine The line of the
  *   comment where the description starts
@@ -153,7 +195,7 @@ const addInlineTag = (tag, desc) => {
  */
 const validateDescription = (
   description, reportOrig, jsdocNode, abbreviationsRegex,
-  sourceCode, tag, newlineBeforeCapsAssumesBadSentenceEnd, fromLine, tagStart,
+  sourceCode, tag, source, newlineBeforeCapsAssumesBadSentenceEnd, fromLine, tagStart,
 ) => {
   if (!description || (/^\n+$/v).test(description)) {
     return false;
@@ -163,7 +205,7 @@ const validateDescription = (
 
   const paragraphs = extractParagraphs(descriptionNoHeadings).filter(Boolean);
 
-  return paragraphs.some((paragraph) => {
+  return paragraphs.some((paragraph, parIdx) => {
     if (hasOnlyUrls(paragraph)) {
       return false;
     }
@@ -260,27 +302,38 @@ const validateDescription = (
      * @param {string} msg
      * @param {import('eslint').Rule.ReportFixer | null | undefined} fixer
      * @param {string} text The text to mark
+     * @param {string} [textBefore] The paragraph up to there
      * @returns {void}
      */
-    const report = (msg, fixer, text) => {
-      reportOrig(msg, fixer, tag, undefined, undefined, text);
+    const report = (msg, fixer, text, textBefore = '') => {
+      reportOrig(msg, fixer, tag, undefined, undefined, text, {
+        line: getParagraphLines(paragraphs, source)[parIdx],
+        skip: countWord(textBefore, text),
+      });
     };
 
-    const punctuation = sentences.find((sentence) => {
+    const punctuationIdx = sentences.findIndex((sentence) => {
       return (/^[.?!]$/v).test(sentence);
     });
-    if (punctuation) {
-      report('Sentences must be more than punctuation.', null, punctuation);
+    if (punctuationIdx !== -1) {
+      report(
+        'Sentences must be more than punctuation.', null, sentences[punctuationIdx], sentences.slice(0, punctuationIdx).join(''),
+      );
     }
 
-    const uncapitalized = sentences.find((sentence) => {
+    const uncapitalizedIdx = sentences.findIndex((sentence) => {
       return !(/^\s*$/v).test(sentence) && !isCapitalized(sentence) && !isTable(sentence);
     });
-    if (uncapitalized) {
-      report('Sentences should start with an uppercase character.', fix, uncapitalized.trim().split('\n')[0]);
+    if (uncapitalizedIdx !== -1) {
+      report(
+        'Sentences should start with an uppercase character.', fix, sentences[uncapitalizedIdx].trim().split('\n')[0], sentences.slice(0, uncapitalizedIdx).join(''),
+      );
     }
 
     const paragraphNoAbbreviations = paragraph.replace(abbreviationsRegex, '');
+    const paragraphLines = paragraph.split('\n').map((line) => {
+      return line.trim();
+    }).filter(Boolean);
 
     if (!/(?:[.?!\|]|```)\s*$/v.test(paragraphNoAbbreviations)) {
       report(
@@ -289,13 +342,14 @@ const validateDescription = (
         //   end the sentence either), nor after the period of an
         //   abbreviation (`etc.`), which is for the user to finish
         /[.:?!]\s*$/v.test(paragraph) ? null : fix,
-        /** @type {string} */ (paragraph.trim().split('\n').pop()),
+        /** @type {string} */ (paragraphLines.at(-1)),
+        paragraphLines.slice(0, -1).join('\n'),
       );
       return true;
     }
 
     if (newlineBeforeCapsAssumesBadSentenceEnd && !isNewLinePrecededByAPeriod(paragraphNoAbbreviations)) {
-      report('A line of text is started with an uppercase character, but the preceding line does not end the sentence.', null, paragraph.trim().split('\n')[0]);
+      report('A line of text is started with an uppercase character, but the preceding line does not end the sentence.', null, paragraphLines[0]);
 
       return true;
     }
@@ -412,13 +466,13 @@ export default iterateJsdoc(({
 
   if (validateDescription(description, report, jsdocNode, abbreviationsRegex, sourceCode, {
     line: jsdoc.source[0].number + 1,
-  }, newlineBeforeCapsAssumesBadSentenceEnd, 0)) {
+  }, jsdoc.source, newlineBeforeCapsAssumesBadSentenceEnd, 0)) {
     return;
   }
 
   utils.forEachPreferredTag('description', (matchingJsdocTag) => {
     const desc = `${matchingJsdocTag.name} ${getTagDescription(matchingJsdocTag)}`.trim();
-    validateDescription(desc, report, jsdocNode, abbreviationsRegex, sourceCode, matchingJsdocTag, newlineBeforeCapsAssumesBadSentenceEnd, getTagLine(matchingJsdocTag), getTagStart(matchingJsdocTag));
+    validateDescription(desc, report, jsdocNode, abbreviationsRegex, sourceCode, matchingJsdocTag, matchingJsdocTag.source, newlineBeforeCapsAssumesBadSentenceEnd, getTagLine(matchingJsdocTag), getTagStart(matchingJsdocTag));
   }, true);
 
   const {
@@ -440,13 +494,13 @@ export default iterateJsdoc(({
   tagsWithNames.some((tag) => {
     const desc = addInlineTag(tag, getTagDescription(tag).replace(/^- /v, '').trimEnd());
 
-    return validateDescription(desc, report, jsdocNode, abbreviationsRegex, sourceCode, tag, newlineBeforeCapsAssumesBadSentenceEnd, getTagLine(tag), getTagStart(tag, true));
+    return validateDescription(desc, report, jsdocNode, abbreviationsRegex, sourceCode, tag, tag.source, newlineBeforeCapsAssumesBadSentenceEnd, getTagLine(tag), getTagStart(tag, true));
   });
 
   tagsWithoutNames.some((tag) => {
     const desc = addInlineTag(tag, `${tag.name} ${getTagDescription(tag)}`.trim());
 
-    return validateDescription(desc, report, jsdocNode, abbreviationsRegex, sourceCode, tag, newlineBeforeCapsAssumesBadSentenceEnd, getTagLine(tag), getTagStart(tag));
+    return validateDescription(desc, report, jsdocNode, abbreviationsRegex, sourceCode, tag, tag.source, newlineBeforeCapsAssumesBadSentenceEnd, getTagLine(tag), getTagStart(tag));
   });
 }, {
   iterateAllJsdocs: true,

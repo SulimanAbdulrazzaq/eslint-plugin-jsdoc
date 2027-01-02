@@ -971,7 +971,7 @@ const getPreferredTagName = (jsdoc, {
     }
 
     const message = isObject && ret.message || defaultMessage;
-    report(message, null, getTags(jsdoc, tagName)[0]);
+    report(message, null, getTags(jsdoc, tagName)[0], undefined, undefined, `@${tagName}`);
 
     return false;
   }

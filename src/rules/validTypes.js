@@ -444,9 +444,16 @@ export default iterateJsdoc(({
       validNamepathParsing(tag.name, tag.tag);
     }
 
-    for (const inlineTag of tag.inlineTags) {
+    for (const [
+      idx,
+      inlineTag,
+    ] of tag.inlineTags.entries()) {
       if (inlineTags.has(inlineTag.tag) && !inlineTag.text && !inlineTag.namepathOrURL) {
-        report(`Inline tag "${inlineTag.tag}" missing content`, null, tag, undefined, undefined, `{@${inlineTag.tag}`);
+        report(`Inline tag "${inlineTag.tag}" missing content`, null, tag, undefined, undefined, `{@${inlineTag.tag}`, {
+          skip: tag.inlineTags.slice(0, idx).filter((earlierTag) => {
+            return earlierTag.tag === inlineTag.tag;
+          }).length,
+        });
       }
     }
   }

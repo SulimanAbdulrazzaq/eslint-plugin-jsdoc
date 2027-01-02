@@ -64,31 +64,26 @@ export default iterateJsdoc(({
 
     if (always && !hyphenNewline) {
       if (!startsWithHyphen) {
-        let fixIt = true;
-        for (const {
+        const {
+          tokens: describedTokens,
+        } = /** @type {import('comment-parser').Line} */ (jsdocTag.source.find(({
           tokens,
-        } of jsdocTag.source) {
-          if (tokens.description) {
-            tokens.description = tokens.description.replace(
-              /^(\s*)/v, '$1- ',
-            );
-            break;
-          }
+        }) => {
+          return tokens.description || tokens.name;
+        }));
 
-          // Linebreak after name since has no description
-          if (tokens.name) {
-            fixIt = false;
-            break;
-          }
-        }
-
-        if (fixIt) {
+        // Otherwise, there is a linebreak after the name
+        if (describedTokens.description) {
           utils.reportJSDoc(
             `There must be a hyphen before @${targetTagName} description.`,
             lines ? {
               line: jsdocTag.source[0].number + lines,
             } : jsdocTag,
-            () => {},
+            () => {
+              describedTokens.description = describedTokens.description.replace(
+                /^(\s*)/v, '$1- ',
+              );
+            },
           );
         }
       }

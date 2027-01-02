@@ -12,13 +12,15 @@ import {
  * Lints the code and gives the marked text of each report, with its line.
  * @param {string} code
  * @param {import('eslint').Linter.RulesRecord} rules
+ * @param {import('@eslint/core').SettingsConfig} [settings]
  * @returns {[line: number, marked: string][]}
  */
-const getMarked = (code, rules) => {
+const getMarked = (code, rules, settings = {}) => {
   const lines = code.split('\n');
   return new Linter().verify(code, [
     jsdoc({
       rules,
+      settings,
     }),
   ], {
     filename: 'a.js',
@@ -291,6 +293,187 @@ function quux (foo) {}
       ],
       [
         2, '{import(\'./a.js\').Foo |\n *   import(\'./a.js\').Bar}',
+      ],
+    ]);
+  });
+
+  it('marks the description which needs a hyphen', () => {
+    expect(getMarked(`/**
+ * @param {string} foo The foo.
+ */
+function quux (foo) {}
+`, {
+      'jsdoc/require-hyphen-before-param-description': [
+        'error', 'always',
+      ],
+    })).to.deep.equal([
+      [
+        2, 'The foo.',
+      ],
+    ]);
+  });
+
+  it('marks a type with an empty line', () => {
+    expect(getMarked(`/**
+ * @param {{
+ *   a: string,
+ *
+ *   b: number
+ * }} foo The foo.
+ */
+function quux (foo) {}
+`, {
+      'jsdoc/no-types': 'error',
+    })).to.deep.equal([
+      [
+        2, '{{\n *   a: string,\n *\n *   b: number\n * }}',
+      ],
+    ]);
+  });
+
+  it('marks a value which looks like the name of its tag', () => {
+    expect(getMarked(`/**
+ * @version version
+ * @since since
+ * @license
+ *   license
+ */
+`, {
+      'jsdoc/check-values': 'error',
+    })).to.deep.equal([
+      [
+        2, 'version',
+      ],
+      [
+        3, 'since',
+      ],
+      [
+        4, '@license',
+      ],
+      [
+        5, 'license',
+      ],
+    ]);
+  });
+
+  it('marks the inline tag which is wrong, not an equal one before it', () => {
+    expect(getMarked(`/**
+ * {@foo-bar} {@foo} {@foo}
+ * @param {string} a {@link Foo} {@link}
+ *   {@link}
+ */
+function quux (a) {}
+`, {
+      'jsdoc/check-tag-names': [
+        'error', {
+          inlineTags: [
+            'foo-bar', 'link',
+          ],
+        },
+      ],
+      'jsdoc/valid-types': 'error',
+    })).to.deep.equal([
+      [
+        2, '{@foo',
+      ],
+      [
+        2, '{@foo',
+      ],
+      [
+        3, '{@link',
+      ],
+      [
+        4, '{@link',
+      ],
+    ]);
+  });
+
+  it('marks the sentence which is wrong, not an equal one before it', () => {
+    expect(getMarked(`/**
+ * # Foo
+ *
+ * Use foo. foo.
+ *
+ * Example:
+ * \`\`\`js
+ * Foo
+ * \`\`\`
+ *
+ * Foo
+ * @param {string} a Foo.
+ *   Bar. .
+ *
+ *   Foo
+ *   Bar
+ */
+function quux (a) {}
+`, {
+      'jsdoc/require-description-complete-sentence': 'error',
+    })).to.deep.equal([
+      [
+        4, 'foo.',
+      ],
+      [
+        11, 'Foo',
+      ],
+    ]);
+  });
+
+  it('marks the sentence of a tag which is wrong', () => {
+    expect(getMarked(`/**
+ * @param {string} a Foo.
+ *   Foo. .
+ *
+ *   Foo
+ *   Bar
+ * @param {string} b Foo
+ *
+ *
+ *   see {@link Foo} it.
+ */
+function quux (a, b) {}
+`, {
+      'jsdoc/require-description-complete-sentence': 'error',
+    })).to.deep.equal([
+      [
+        3, '.',
+      ],
+      [
+        6, 'Bar',
+      ],
+    ]);
+  });
+
+  it('marks a tag which should not be there', () => {
+    expect(getMarked(`/**
+ * @param foo The foo.
+ */
+function quux (foo) {}
+`, {
+      'jsdoc/require-param-type': 'error',
+    }, {
+      tagNamePreference: {
+        param: false,
+      },
+    })).to.deep.equal([
+      [
+        2, '@param',
+      ],
+    ]);
+  });
+
+  it('marks the line of a sentence with inline tags', () => {
+    expect(getMarked(`/**
+ * Foo.
+ *
+ * It is good. see {@link Foo} it {@link Bar} all.
+ */
+function quux () {}
+`, {
+      'jsdoc/require-description-complete-sentence': 'error',
+    })).to.deep.equal([
+      [
+        4, 'It is good. see {@link Foo} it {@link Bar} all.',
       ],
     ]);
   });

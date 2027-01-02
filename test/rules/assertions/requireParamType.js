@@ -170,7 +170,7 @@ export default /** @type {import('../index.js').TestCases} */ ({
       `,
       errors: [
         {
-          column: 21,
+          column: 14,
           line: 3,
           message: 'Unexpected tag `@param`',
         },
