@@ -9,13 +9,13 @@ import {
 } from 'eslint';
 
 /**
- * Lints the code and gives the marked text of each report, with its line.
+ * Lints the code and gives the marked text of each report, with its place.
  * @param {string} code
  * @param {import('eslint').Linter.RulesRecord} rules
  * @param {import('@eslint/core').SettingsConfig} [settings]
- * @returns {[line: number, marked: string][]}
+ * @returns {[line: number, column: number, marked: string][]}
  */
-const getMarked = (code, rules, settings = {}) => {
+const getMarkedPlaces = (code, rules, settings = {}) => {
   const lines = code.split('\n');
   return new Linter().verify(code, [
     jsdoc({
@@ -37,7 +37,22 @@ const getMarked = (code, rules, settings = {}) => {
     marked[0] = marked[0].slice(column - 1);
 
     return [
-      line, marked.join('\n'),
+      line, column, marked.join('\n'),
+    ];
+  });
+};
+
+/**
+ * @param {Parameters<typeof getMarkedPlaces>} args
+ * @returns {[line: number, marked: string][]}
+ */
+const getMarked = (...args) => {
+  return getMarkedPlaces(...args).map(([
+    line,,
+    marked,
+  ]) => {
+    return [
+      line, marked,
     ];
   });
 };
@@ -462,7 +477,7 @@ function quux (foo) {}
     ]);
   });
 
-  it('marks the line of a sentence with inline tags', () => {
+  it('marks a sentence with inline tags', () => {
     expect(getMarked(`/**
  * Foo.
  *
@@ -473,7 +488,147 @@ function quux () {}
       'jsdoc/require-description-complete-sentence': 'error',
     })).to.deep.equal([
       [
-        4, 'It is good. see {@link Foo} it {@link Bar} all.',
+        4, 'see {@link Foo} it {@link Bar} all.',
+      ],
+    ]);
+  });
+
+  it('marks a type in an inline tag, not an equal word before it', () => {
+    expect(getMarkedPlaces(`/**
+ * Foo Bar \`{@link Foo}\` [Bar]{@link Bar}.
+ * @param {string} a Foo {@link Foo}
+ */
+function quux (a) {}
+`, {
+      'jsdoc/no-undefined-types': 'error',
+    })).to.deep.equal([
+      [
+        2, 38, 'Bar',
+      ],
+      [
+        3, 33, 'Foo',
+      ],
+    ]);
+  });
+
+  it('marks each of several equal types', () => {
+    expect(getMarkedPlaces(`/**
+ * @param {Foo|Foo} a Foo
+ * @param {{Foo: Foo, b: (Foo: string) => Foo}} b Foo
+ * @param {any|any} c any
+ * @template {Foo} [T=Foo]
+ */
+function quux (a, b, c) {}
+`, {
+      'jsdoc/no-undefined-types': 'error',
+      'jsdoc/reject-any-type': 'error',
+    })).to.deep.equal([
+      [
+        2, 12, 'Foo',
+      ],
+      [
+        2, 16, 'Foo',
+      ],
+      [
+        3, 18, 'Foo',
+      ],
+      [
+        3, 43, 'Foo',
+      ],
+      [
+        4, 12, 'any',
+      ],
+      [
+        4, 16, 'any',
+      ],
+      [
+        5, 15, 'Foo',
+      ],
+      [
+        5, 23, 'Foo',
+      ],
+    ]);
+  });
+
+  it('marks the names which are wrong, not equal ones before them', () => {
+    expect(getMarkedPlaces(`/**
+ * @borrows foo% as foo%
+ * @param {foo%} foo% foo%
+ * @suppress {foo|foo}
+ */
+function quux (foo) {}
+`, {
+      'jsdoc/valid-types': 'error',
+    }, {
+      mode: 'closure',
+    })).to.deep.equal([
+      [
+        2, 21, 'foo%',
+      ],
+      [
+        3, 12, 'foo%',
+      ],
+      [
+        3, 18, 'foo%',
+      ],
+      [
+        4, 15, 'foo',
+      ],
+      [
+        4, 19, 'foo',
+      ],
+    ]);
+  });
+
+  it('marks the empty inline tag after one in code', () => {
+    expect(getMarkedPlaces(`/**
+ * @param {string} a \`{@link}\` {@link}
+ */
+function quux (a) {}
+`, {
+      'jsdoc/valid-types': 'error',
+    })).to.deep.equal([
+      [
+        2, 32, '{@link',
+      ],
+    ]);
+  });
+
+  it('marks a sentence which starts in the name of a tag', () => {
+    expect(getMarkedPlaces(`/**
+ * @deprecated foo bar. Foo
+ */
+function quux () {}
+`, {
+      'jsdoc/require-description-complete-sentence': 'error',
+    })).to.deep.equal([
+      [
+        2, 16, 'foo bar.',
+      ],
+      [
+        2, 16, 'foo bar. Foo',
+      ],
+    ]);
+  });
+
+  it('marks the line with an uppercase character', () => {
+    expect(getMarkedPlaces(`/**
+ * @deprecated Foo etc. and
+ * Foo.
+ */
+function quux () {}
+`, {
+      'jsdoc/require-description-complete-sentence': [
+        'error', {
+          abbreviations: [
+            'etc',
+          ],
+          newlineBeforeCapsAssumesBadSentenceEnd: true,
+        },
+      ],
+    })).to.deep.equal([
+      [
+        3, 4, 'Foo.',
       ],
     ]);
   });

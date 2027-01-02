@@ -1040,10 +1040,10 @@ const forEachPreferredTag = (
 /**
  * Get all inline tags and inline tags in tags
  * @param {import('./iterateJsdoc.js').JsdocBlockWithInline} jsdoc
- * @returns {(import('comment-parser').Spec|
- *   import('@es-joy/jsdoccomment').JsdocInlineTagNoType & {
- *     line?: number | undefined; column?: number | undefined;
- *   })[]}
+ * @returns {(import('@es-joy/jsdoccomment').JsdocInlineTagNoType & {
+ *   line?: number | undefined; column?: number | undefined;
+ *   parentTag?: import('@es-joy/jsdoccomment').JsdocTagWithInline
+ * })[]}
  */
 const getInlineTags = (jsdoc) => {
   return [
@@ -1085,6 +1085,7 @@ const getInlineTags = (jsdoc) => {
         return {
           ...inlineTag,
           line,
+          parentTag: tag,
         };
       });
     }),

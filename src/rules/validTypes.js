@@ -7,6 +7,10 @@ import {
 } from '../sharedBlocks.js';
 import getCached from '../utils/getCached.js';
 import {
+  getInlineTagPosition,
+} from '../utils/getReportLocation.js';
+import getTypePosition from '../utils/getTypePosition.js';
+import {
   parseName,
   parseNamePath,
   traverse,
@@ -175,9 +179,11 @@ export default iterateJsdoc(({
     /**
      * @param {string} namepath
      * @param {string} [tagName]
+     * @param {import('../utils/getReportLocation.js').ReportPart} [part] Where
+     *   the namepath is
      * @returns {boolean}
      */
-    const validNamepathParsing = function (namepath, tagName) {
+    const validNamepathParsing = function (namepath, tagName, part = 'name') {
       if (
         tryParsePathIgnoreError(namepath, mode)
       ) {
@@ -229,7 +235,9 @@ export default iterateJsdoc(({
       }
 
       if (!handled) {
-        report(`Syntax error in namepath: ${namepath}`, null, tag, undefined, undefined, namepath);
+        report(`Syntax error in namepath: ${namepath}`, null, tag, undefined, undefined, namepath, {
+          part,
+        });
 
         return false;
       }
@@ -244,7 +252,9 @@ export default iterateJsdoc(({
     const validTypeParsing = function (type) {
       const parsedTypes = parseReadOnlyType(type, mode, 'classContext');
       if (!parsedTypes) {
-        report(`Syntax error in type: ${type}`, null, tag, undefined, undefined, type);
+        report(`Syntax error in type: ${type}`, null, tag, undefined, undefined, type, {
+          part: 'type',
+        });
 
         return false;
       }
@@ -260,7 +270,9 @@ export default iterateJsdoc(({
             node.right?.type === 'JsdocTypeNullable' &&
             node.right?.meta?.position === 'suffix'
           ) {
-            report(`Syntax error in type: ${node.right.type}`, null, tag, undefined, undefined, tag.type);
+            report(`Syntax error in type: ${node.right.type}`, null, tag, undefined, undefined, tag.type, {
+              part: 'type',
+            });
           }
         });
       }
@@ -274,7 +286,9 @@ export default iterateJsdoc(({
       }) => {
         return str + '; ' + message;
       }, '').slice(2);
-      report(`Invalid name: ${msg}`, null, tag, undefined, undefined, tag.name);
+      report(`Invalid name: ${msg}`, null, tag, undefined, undefined, tag.name, {
+        part: 'name',
+      });
       continue;
     }
 
@@ -298,7 +312,7 @@ export default iterateJsdoc(({
         continue;
       }
 
-      if (validNamepathParsing(thisNamepath, 'borrows')) {
+      if (validNamepathParsing(thisNamepath, 'borrows', 'description')) {
         const thatNamepath = tag.name;
 
         validNamepathParsing(thatNamepath);
@@ -318,14 +332,21 @@ export default iterateJsdoc(({
       }
 
       if (parsedTypes) {
+        let nodeIndex = -1;
         traverse(parsedTypes, (node) => {
+          nodeIndex++;
           let type;
           if ('value' in node && typeof node.value === 'string') {
             type = node.value;
           }
 
           if (type !== undefined && !suppressTypes.has(type)) {
-            report(`Syntax error in suppress type: ${type}`, null, tag, undefined, undefined, type);
+            report(`Syntax error in suppress type: ${type}`, null, tag, undefined, undefined, type, getTypePosition({
+              mode,
+              nodeIndex,
+              type: tag.type,
+              word: type,
+            }));
           }
         });
       }
@@ -344,7 +365,9 @@ export default iterateJsdoc(({
     const tagMightHaveNamePosition = utils.tagMightHaveNamePosition(tag.tag, otherModeMaps);
     if (tagMightHaveNamePosition !== true && tag.name) {
       const modeInfo = tagMightHaveNamePosition === false ? '' : ` in "${mode}" mode`;
-      report(`@${tag.tag} should not have a name${modeInfo}.`, null, tag, undefined, undefined, tag.name);
+      report(`@${tag.tag} should not have a name${modeInfo}.`, null, tag, undefined, undefined, tag.name, {
+        part: 'name',
+      });
 
       continue;
     }
@@ -439,21 +462,18 @@ export default iterateJsdoc(({
         return tryParseNameIgnoreError(name, mode);
       })
     ) {
-      report(`Syntax error in name: ${tag.name}`, null, tag, undefined, undefined, tag.name);
+      report(`Syntax error in name: ${tag.name}`, null, tag, undefined, undefined, tag.name, {
+        part: 'name',
+      });
     } else if (hasNamePosition && mode !== 'typescript') {
       validNamepathParsing(tag.name, tag.tag);
     }
 
-    for (const [
-      idx,
-      inlineTag,
-    ] of tag.inlineTags.entries()) {
+    for (const inlineTag of tag.inlineTags) {
       if (inlineTags.has(inlineTag.tag) && !inlineTag.text && !inlineTag.namepathOrURL) {
-        report(`Inline tag "${inlineTag.tag}" missing content`, null, tag, undefined, undefined, `{@${inlineTag.tag}`, {
-          skip: tag.inlineTags.slice(0, idx).filter((earlierTag) => {
-            return earlierTag.tag === inlineTag.tag;
-          }).length,
-        });
+        report(
+          `Inline tag "${inlineTag.tag}" missing content`, null, tag, undefined, undefined, `{@${inlineTag.tag}`, getInlineTagPosition(inlineTag, tag.description),
+        );
       }
     }
   }

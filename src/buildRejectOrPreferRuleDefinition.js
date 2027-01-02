@@ -5,6 +5,7 @@ import {
   parseTypeIfValid,
   setArrayBrackets,
 } from './jsdocUtils.js';
+import getTypePosition from './utils/getTypePosition.js';
 import {
   generate,
 } from '@es-joy/escodegen';
@@ -454,7 +455,13 @@ export const buildRejectOrPreferRuleDefinition = ({
 
         const arraysWithFixedBrackets = getArraysWithFixedBrackets(typeAst);
 
+        // The node of each invalid type
+        /** @type {import('./iterateJsdoc.js').Integer[]} */
+        const nodeIndexes = [];
+        let nodeIndex = -1;
+
         traverse(typeAst, (node, parentNode, property) => {
+          nodeIndex++;
           const {
             type,
             value,
@@ -472,6 +479,9 @@ export const buildRejectOrPreferRuleDefinition = ({
           }
 
           getInvalidTypes(type, value, tagName, nameInTag, idx, property, node, parentNode, invalidTypes);
+          while (nodeIndexes.length < invalidTypes.length) {
+            nodeIndexes.push(nodeIndex);
+          }
         });
 
         if (invalidTypes.length) {
@@ -509,10 +519,13 @@ export const buildRejectOrPreferRuleDefinition = ({
             null;
 
           for (const [
-            badType,
-            preferredType = '',
-            msg,
-          ] of invalidTypes) {
+            invalidTypeIndex,
+            [
+              badType,
+              preferredType = '',
+              msg,
+            ],
+          ] of invalidTypes.entries()) {
             const tagValue = jsdocTag.name ? ` "${jsdocTag.name}"` : '';
             if (exemptTagContexts.some(({
               tag,
@@ -537,6 +550,12 @@ export const buildRejectOrPreferRuleDefinition = ({
               } : undefined,
               undefined,
               /** @type {string} */ (badType),
+              getTypePosition({
+                mode,
+                nodeIndex: nodeIndexes[invalidTypeIndex],
+                type: jsdocTag.type,
+                word: /** @type {string} */ (badType),
+              }),
             );
           }
         }

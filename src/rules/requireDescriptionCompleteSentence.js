@@ -26,18 +26,18 @@ const placeholder = '\0';
 /**
  * @param {string} text
  * @param {string|RegExp} abbreviationsRegex
- * @param {string} [replacement]
+ * @param {string|((removed: string) => string)} [replacement]
  * @returns {string[]}
  */
 const extractSentences = (text, abbreviationsRegex, replacement = '') => {
   const noInlineTags = text
     // Remove all {} tags, except those starting a sentence (which may start
     //   with one)
-    .replaceAll(/(?<!^|[.?!]\s+)\{[\s\S]*?\}\s*/gv, replacement);
+    .replaceAll(/(?<!^|[.?!]\s+)\{[\s\S]*?\}\s*/gv, /** @type {string} */ (replacement));
 
   // Remove custom abbreviations
   const txt = abbreviationsRegex ?
-    noInlineTags.replace(abbreviationsRegex, replacement) :
+    noInlineTags.replace(abbreviationsRegex, /** @type {string} */ (replacement)) :
     noInlineTags;
 
   const sentenceEndGrouping = /([.?!])(?:\s+|$)/gv;
@@ -59,23 +59,24 @@ const extractSentences = (text, abbreviationsRegex, replacement = '') => {
 
 /**
  * @param {string} text
- * @returns {boolean}
+ * @returns {import('../iterateJsdoc.js').Integer} Where the line begins which has
+ *   an uppercase character although the line before it does not end the sentence,
+ *   or -1
  */
-const isNewLinePrecededByAPeriod = (text) => {
-  /** @type {boolean} */
-  let lastLineEndsSentence;
+const getLineNotPrecededByAPeriod = (text) => {
+  let lastLineEndsSentence = true;
+  let index = 0;
 
-  const lines = text.split('\n');
-
-  return !lines.some((line) => {
-    if (lastLineEndsSentence === false && /^[A-Z][a-z]/v.test(line)) {
-      return true;
+  for (const line of text.split('\n')) {
+    if (!lastLineEndsSentence && /^\0*[A-Z][a-z]/v.test(line)) {
+      return index;
     }
 
     lastLineEndsSentence = /[.:?!\|]$/v.test(line);
+    index += line.length + 1;
+  }
 
-    return false;
-  });
+  return -1;
 };
 
 /**
@@ -140,39 +141,57 @@ const addInlineTag = (tag, desc) => {
 };
 
 /**
+ * Keeps the position of the text after it
+ * @param {string} removed
+ * @returns {string}
+ */
+const replaceWithPlaceholders = (removed) => {
+  return placeholder.repeat(removed.length);
+};
+
+/**
  * @param {string[]} paragraphs
  * @param {import('comment-parser').Line[]} source
- * @returns {(import('../iterateJsdoc.js').Integer|undefined)[]} The line of each
- *   paragraph in the source
+ * @returns {{
+ *   line: import('../iterateJsdoc.js').Integer,
+ *   textBefore: string
+ * }[][]} Where the lines of each paragraph are in the source, as headings and
+ *   code are not a part of them
  */
 const getParagraphLines = (paragraphs, source) => {
   let inCode = false;
-  const lines = source.map(({
-    tokens,
+  const sourceTexts = source.map(({
+    tokens: {
+      description,
+      name,
+      postName,
+      postType,
+      type,
+    },
   }) => {
-    const text = `${tokens.type}${tokens.postType}${tokens.name}${tokens.postName}${tokens.description}`;
-    const isFence = (/^\s*```/v).test(text);
+    const text = `${type}${postType}${name}${postName}${description}`.trimEnd();
     const isSkipped = inCode || (/^\s*#/v).test(text);
-    if (isFence) {
+    if ((/^\s*```/v).test(text)) {
       inCode = !inCode;
     }
 
     return isSkipped ? '' : text;
   });
 
-  let nextLine = 0;
+  let line = -1;
   return paragraphs.map((paragraph) => {
-    const paragraphLines = paragraph.trim().split('\n');
-    const line = lines.findIndex((text, idx) => {
-      return idx >= nextLine && text.includes(paragraphLines[0].trim());
+    return paragraph.split('\n').map((paragraphLine) => {
+      const text = paragraphLine.trim();
+      const found = text ? sourceTexts.findIndex((sourceText, idx) => {
+        return idx > line && sourceText.endsWith(text);
+      }) : -1;
+      line = found === -1 ? line : found;
+
+      return {
+        line: Math.max(line, 0),
+        textBefore: found === -1 ? '' : sourceTexts[found].slice(0, -text.length),
+      };
     });
-    if (line === -1) {
-      return undefined;
-    }
-
-    nextLine = line + paragraphLines.length;
-
-    return line;
   });
 };
 
@@ -301,55 +320,80 @@ const validateDescription = (
     /**
      * @param {string} msg
      * @param {import('eslint').Rule.ReportFixer | null | undefined} fixer
-     * @param {string} text The text to mark
-     * @param {string} [textBefore] The paragraph up to there
+     * @param {import('../iterateJsdoc.js').Integer} index Where the text to mark
+     *   begins in the paragraph
+     * @param {import('../iterateJsdoc.js').Integer} [end]
      * @returns {void}
      */
-    const report = (msg, fixer, text, textBefore = '') => {
+    const report = (msg, fixer, index, end = paragraph.length) => {
+      const linesBefore = paragraph.slice(0, index).split('\n');
+      const [
+        text,
+      ] = paragraph.slice(index, end).trimEnd().split('\n');
+      const {
+        line,
+        textBefore,
+      } = getParagraphLines(paragraphs, source)[parIdx][linesBefore.length - 1];
+
       reportOrig(msg, fixer, tag, undefined, undefined, text, {
-        line: getParagraphLines(paragraphs, source)[parIdx],
-        skip: countWord(textBefore, text),
+        line,
+        skip: countWord(textBefore + linesBefore.at(-1)?.trimStart(), text),
       });
     };
 
-    const punctuationIdx = sentences.findIndex((sentence) => {
+    // With the same length as in the paragraph
+    const sentencesInPlace = extractSentences(paragraph, abbreviationsRegex, replaceWithPlaceholders);
+
+    /**
+     * @param {string} msg
+     * @param {import('eslint').Rule.ReportFixer | null} fixer
+     * @param {(sentence: string) => boolean} isWrong
+     * @returns {void}
+     */
+    const reportSentence = (msg, fixer, isWrong) => {
+      const sentenceIndex = sentences.findIndex(isWrong);
+      if (sentenceIndex === -1) {
+        return;
+      }
+
+      const index = sentencesInPlace.slice(0, sentenceIndex).join('').length;
+      const sentence = sentencesInPlace[sentenceIndex];
+      report(msg, fixer, index + sentence.search(/[^\0\s]/v), index + sentence.length);
+    };
+
+    reportSentence('Sentences must be more than punctuation.', null, (sentence) => {
       return (/^[.?!]$/v).test(sentence);
     });
-    if (punctuationIdx !== -1) {
-      report(
-        'Sentences must be more than punctuation.', null, sentences[punctuationIdx], sentences.slice(0, punctuationIdx).join(''),
-      );
-    }
 
-    const uncapitalizedIdx = sentences.findIndex((sentence) => {
+    reportSentence('Sentences should start with an uppercase character.', fix, (sentence) => {
       return !(/^\s*$/v).test(sentence) && !isCapitalized(sentence) && !isTable(sentence);
     });
-    if (uncapitalizedIdx !== -1) {
-      report(
-        'Sentences should start with an uppercase character.', fix, sentences[uncapitalizedIdx].trim().split('\n')[0], sentences.slice(0, uncapitalizedIdx).join(''),
-      );
-    }
 
     const paragraphNoAbbreviations = paragraph.replace(abbreviationsRegex, '');
-    const paragraphLines = paragraph.split('\n').map((line) => {
-      return line.trim();
-    }).filter(Boolean);
 
     if (!/(?:[.?!\|]|```)\s*$/v.test(paragraphNoAbbreviations)) {
+      const lastLine = /** @type {RegExpExecArray} */ ((/\S[^\n]*\s*$/v).exec(paragraph));
       report(
         'Sentences must end with a period.',
         // The fix adds no period after a colon (`Supported values:.` would not
         //   end the sentence either), nor after the period of an
         //   abbreviation (`etc.`), which is for the user to finish
         /[.:?!]\s*$/v.test(paragraph) ? null : fix,
-        /** @type {string} */ (paragraphLines.at(-1)),
-        paragraphLines.slice(0, -1).join('\n'),
+        lastLine.index,
       );
       return true;
     }
 
-    if (newlineBeforeCapsAssumesBadSentenceEnd && !isNewLinePrecededByAPeriod(paragraphNoAbbreviations)) {
-      report('A line of text is started with an uppercase character, but the preceding line does not end the sentence.', null, paragraphLines[0]);
+    const unfinishedLineEnd = newlineBeforeCapsAssumesBadSentenceEnd ?
+      getLineNotPrecededByAPeriod(paragraph.replace(abbreviationsRegex, replaceWithPlaceholders)) :
+      -1;
+    if (unfinishedLineEnd !== -1) {
+      report(
+        'A line of text is started with an uppercase character, but the preceding line does not end the sentence.',
+        null,
+        unfinishedLineEnd,
+        paragraph.length,
+      );
 
       return true;
     }

@@ -3,6 +3,9 @@ import {
   getLineBreakBefore,
   usesCrlf,
 } from '../jsdocUtils.js';
+import {
+  getInlineTagPosition,
+} from '../utils/getReportLocation.js';
 import removeTagKeepingText from '../utils/removeTagKeepingText.js';
 import {
   stringify as stringifyComment,
@@ -709,17 +712,11 @@ export default iterateJsdoc(({
     }
   }
 
-  const allInlineTags = utils.getInlineTags();
-  for (const [
-    idx,
-    inlineTag,
-  ] of allInlineTags.entries()) {
+  for (const inlineTag of utils.getInlineTags()) {
     if (!inlineTags.includes(inlineTag.tag)) {
-      report(`Invalid JSDoc inline tag name "${inlineTag.tag}"`, null, inlineTag, undefined, undefined, `{@${inlineTag.tag}`, {
-        skip: allInlineTags.slice(0, idx).filter((earlierTag) => {
-          return earlierTag.tag === inlineTag.tag;
-        }).length,
-      });
+      report(
+        `Invalid JSDoc inline tag name "${inlineTag.tag}"`, null, inlineTag.parentTag ?? inlineTag, undefined, undefined, `{@${inlineTag.tag}`, getInlineTagPosition(inlineTag, (inlineTag.parentTag ?? jsdoc).description),
+      );
     }
   }
 }, {

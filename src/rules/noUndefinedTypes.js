@@ -9,6 +9,10 @@ import {
   parseTypeIfValid,
 } from '../jsdocUtils.js';
 import {
+  getInlineTagPosition,
+} from '../utils/getReportLocation.js';
+import getTypePosition from '../utils/getTypePosition.js';
+import {
   getJSDocComment,
   traverse,
 } from '@es-joy/jsdoccomment';
@@ -262,6 +266,7 @@ const stripPseudoTypes = (str) => {
 
 export default iterateJsdoc(({
   context,
+  jsdoc,
   jsdocNode,
   node,
   report,
@@ -331,9 +336,13 @@ export default iterateJsdoc(({
   /**
    * @typedef {{
    *   parsedType: import('jsdoc-type-pratt-parser').RootResult;
+   *   part: 'type'|'name';
    *   tag: import('comment-parser').Spec|import('@es-joy/jsdoccomment').JsdocInlineTagNoType & {
-   *     line?: import('../iterateJsdoc.js').Integer
-   *   }
+   *     line?: import('../iterateJsdoc.js').Integer,
+   *     parentTag?: import('@es-joy/jsdoccomment').JsdocTagWithInline
+   *   };
+   *   textBefore?: string;
+   *   typeText: string;
    * }} TypeAndTagInfo
    */
 
@@ -359,7 +368,9 @@ export default iterateJsdoc(({
       return parsedType ?
         {
           parsedType,
+          part: propertyName === 'type' ? 'type' : 'name',
           tag,
+          typeText: /** @type {string} */ (potentialType),
         } :
         undefined;
     };
@@ -390,11 +401,19 @@ export default iterateJsdoc(({
   }) => {
     return tag === 'template' && Boolean(utils.tagMightHaveTypePosition(tag));
   }).flatMap((tag) => {
+    let end = 0;
     return getClosureTemplateTagDefaults(tag).map((defaultType) => {
-      return tagToParsedType('type')({
+      const start = tag.name.indexOf(defaultType, tag.name.indexOf('=', end));
+      end = start + defaultType.length;
+      const info = tagToParsedType('type')({
         ...tag,
         type: defaultType,
       });
+      return info && {
+        ...info,
+        part: 'name',
+        textBefore: tag.name.slice(0, start),
+      };
     });
   });
 
@@ -983,10 +1002,15 @@ export default iterateJsdoc(({
 
   for (const {
     parsedType,
+    part,
     tag,
+    textBefore,
+    typeText,
   } of tagsWithTypes) {
+    let nodeIndex = -1;
     // eslint-disable-next-line complexity -- Refactor
     traverse(parsedType, (nde, parentNode) => {
+      nodeIndex++;
       /**
        * @type {import('jsdoc-type-pratt-parser').NameResult & {
        *   _parent?: import('jsdoc-type-pratt-parser').NonRootResult
@@ -1116,7 +1140,19 @@ export default iterateJsdoc(({
           }
 
           if (!disableReporting) {
-            report(`The type '${val}' is undefined.`, null, tag, undefined, undefined, val);
+            const parentTag = 'parentTag' in tag ? tag.parentTag : undefined;
+            report(
+              `The type '${val}' is undefined.`, null, parentTag ?? tag, undefined, undefined, val, 'format' in tag ?
+                getInlineTagPosition(tag, (parentTag ?? jsdoc).description, val) :
+                getTypePosition({
+                  mode,
+                  nodeIndex,
+                  part,
+                  textBefore,
+                  type: typeText,
+                  word: val,
+                }),
+            );
           }
         } else if (markVariablesAsUsed && !extraTypes.includes(val)) {
           if (sourceCode.markVariableAsUsed) {

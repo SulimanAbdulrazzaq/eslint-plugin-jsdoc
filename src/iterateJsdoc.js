@@ -469,10 +469,10 @@ import esquery from 'esquery';
 
 /**
  * @callback getInlineTags
- * @returns {(import('comment-parser').Spec|
- *   import('@es-joy/jsdoccomment').JsdocInlineTagNoType & {
- *     line?: number | undefined; column?: number | undefined;
- *   })[]}
+ * @returns {(import('@es-joy/jsdoccomment').JsdocInlineTagNoType & {
+ *   line?: number | undefined; column?: number | undefined;
+ *   parentTag?: import('@es-joy/jsdoccomment').JsdocTagWithInline
+ * })[]}
  */
 
 /**

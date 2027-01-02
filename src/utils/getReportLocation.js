@@ -8,11 +8,14 @@
  */
 
 /**
- * @typedef {object} WordPosition Which one to mark if the same word is there
- *   more than once
+ * @typedef {object} WordPosition Where a word is, as the same one may be in other
+ *   places, too
+ * @property {ReportPart} [part] The part of the tag, if it is not the one of the
+ *   rule
  * @property {import('../iterateJsdoc.js').Integer} [line] The line of the tag, or
- *   else of the block, where to start looking for it
- * @property {import('../iterateJsdoc.js').Integer} [skip] How many of them to skip
+ *   else of the block
+ * @property {import('../iterateJsdoc.js').Integer} [skip] How many equal words are
+ *   before it, in that part or line
  */
 
 /**
@@ -46,21 +49,58 @@ const indexOfWord = (text, word) => {
 };
 
 /**
+ * Finds a word after some equal ones.
+ * @param {string} text
+ * @param {string} word
+ * @param {import('../iterateJsdoc.js').Integer} skip How many of them to skip
+ * @returns {import('../iterateJsdoc.js').Integer}
+ */
+export const findWordIndex = (text, word, skip) => {
+  let index = indexOfWord(text, word);
+  for (let count = 0; count < skip && index !== -1; count++) {
+    const end = index + word.length;
+    const next = indexOfWord(text.slice(end), word);
+    index = next === -1 ? -1 : end + next;
+  }
+
+  return index;
+};
+
+/**
  * @param {string} text
  * @param {string} word
  * @returns {import('../iterateJsdoc.js').Integer}
  */
 export const countWord = (text, word) => {
   let count = 0;
-  let rest = text;
-  let index = indexOfWord(rest, word);
-  while (index !== -1) {
+  while (findWordIndex(text, word, count) !== -1) {
     count++;
-    rest = rest.slice(index + word.length);
-    index = indexOfWord(rest, word);
   }
 
   return count;
+};
+
+/**
+ * @param {import('@es-joy/jsdoccomment').JsdocInlineTagNoType & {
+ *   start?: import('../iterateJsdoc.js').Integer
+ * }} inlineTag `start` is where it begins in the description
+ * @param {string} description The description with the inline tag
+ * @param {string} [content] The text in the inline tag to mark instead of its name
+ * @returns {WordPosition}
+ */
+export const getInlineTagPosition = ({
+  start,
+  tag,
+}, description, content) => {
+  const name = `{@${tag}`;
+  const index = description.indexOf(name, start);
+
+  return {
+    part: 'description',
+    skip: content ?
+      countWord(description.slice(0, index + name.length), content) :
+      countWord(description.slice(0, index), name),
+  };
 };
 
 /**
@@ -144,15 +184,22 @@ const getReportLocation = ({
   commentLoc,
   line: reportedLine,
   lines,
-  part,
+  part: partOfRule,
   source: tagSource,
   word,
-  wordPosition,
+  wordPosition: {
+    line: wordLine,
+    part = partOfRule,
+    skip = 0,
+  } = {},
 }) => {
   // The rules expect a description on the line after `/**`, which a block of
   //   one line does not have
   const line = Math.min(reportedLine, commentLoc.end.line);
   const source = tagSource?.slice(0, commentLoc.end.line - line + 1);
+  // A report on a tag on the first line of the block stays there, as a comment
+  //   before the block may disable it
+  const searchedSource = source?.slice(0, line === commentLoc.start.line ? 1 : source.length);
 
   /**
    * @param {number} lineNumber
@@ -165,6 +212,17 @@ const getReportLocation = ({
       lineNumber === commentLoc.start.line ? commentLoc.start.column : 0,
       lineNumber === commentLoc.end.line ? commentLoc.end.column : text.length,
     );
+  };
+
+  /**
+   * @param {ReportPart} tokenName
+   * @param {number} [offset] The line of the tag
+   * @returns {[start: number, end: number]|null}
+   */
+  const getPartColumns = (tokenName, offset = 0) => {
+    return source ? getTokenColumns(
+      lines[line + offset - 1], source[offset].tokens, tokenName, line + offset === commentLoc.start.line ? commentLoc.start.column : 0,
+    ) : null;
   };
 
   /**
@@ -189,83 +247,74 @@ const getReportLocation = ({
   };
 
   /**
-   * @param {[start: number, end: number]} columns
-   * @param {number} [lineNumber]
+   * @param {string} text
+   * @param {number} firstLine
+   * @param {([start: number, end: number]|null)[]} columnsOfLines
    * @returns {import('eslint').AST.SourceLocation|null}
    */
-  const findWord = ([
-    start,
-    end,
-  ], lineNumber = line) => {
-    const text = /** @type {string} */ (word);
-    const index = indexOfWord(lines[lineNumber - 1].slice(start, end), text);
-    return index === -1 ? null : getLocation([
-      start + index, start + index + text.length,
-    ], lineNumber);
-  };
-
-  const commentColumn = line === commentLoc.start.line ? commentLoc.start.column : 0;
-  const tagColumns = source && getTokenColumns(lines[line - 1], source[0].tokens, 'tag', commentColumn);
-  const ownColumns = source && part && getTokenColumns(lines[line - 1], source[0].tokens, part, commentColumn);
-  const partColumns = part && (ownColumns ?? tagColumns);
-  const columns = partColumns || getColumns(line);
-
-  /**
-   * Finds the word in the whole tag or block. If there are less of them than
-   *   expected, it is the last one, or else the line where it should be.
-   * @returns {import('eslint').AST.SourceLocation|null}
-   */
-  const findWordInLines = () => {
-    // A report on a tag on the first line of the block stays there, as a
-    //   comment before the block may disable it
-    const firstLine = source ? line : commentLoc.start.line;
-    const lineCount = source ?
-      (line === commentLoc.start.line ? 1 : source.length) :
-      commentLoc.end.line - firstLine + 1;
-    const firstOffset = Math.min(wordPosition?.line ?? 0, lineCount - 1);
-    let skip = wordPosition?.skip ?? 0;
-    let lastFound = firstOffset ? getLocation(getColumns(firstLine + firstOffset), firstLine + firstOffset) : null;
-    for (let offset = firstOffset; offset < lineCount; offset++) {
-      let [
-        start,
-        end,
-      ] = getColumns(firstLine + offset);
-      // The tag and its name may look like the word, e.g., `@version version`
-      if (source && part === 'description') {
-        [
-          start,
-          end,
-        ] = getTokenColumns(
-          lines[firstLine + offset - 1], source[offset].tokens, part, offset ? 0 : commentColumn,
-        ) ?? [
-          0, 0,
-        ];
-      } else if (!offset && tagColumns && !word?.startsWith('@')) {
-        start = tagColumns[1];
+  const findWord = (text, firstLine, columnsOfLines) => {
+    let remaining = skip;
+    for (const [
+      offset,
+      columns,
+    ] of columnsOfLines.entries()) {
+      if (!columns) {
+        continue;
       }
 
-      let found = findWord([
-        start, end,
-      ], firstLine + offset);
-      while (found && skip) {
-        skip--;
-        lastFound = found;
-        found = findWord([
-          found.end.column, end,
+      const [
+        start,
+        end,
+      ] = columns;
+      const lineText = lines[firstLine + offset - 1].slice(start, end);
+      const index = findWordIndex(lineText, text, remaining);
+      if (index !== -1) {
+        return getLocation([
+          start + index, start + index + text.length,
         ], firstLine + offset);
       }
 
-      if (found) {
-        return found;
-      }
+      remaining -= countWord(lineText, text);
     }
 
-    return lastFound;
+    return null;
   };
 
+  const tagColumns = getPartColumns('tag');
+  const partColumns = part && (getPartColumns(part) ?? tagColumns);
+
+  /**
+   * The tag and its name may look like the word, e.g., `@version version`.
+   * @param {number} lineNumber
+   * @returns {[start: number, end: number]}
+   */
+  const getColumnsAfterTag = (lineNumber) => {
+    const [
+      start,
+      end,
+    ] = getColumns(lineNumber);
+    return [
+      lineNumber === line && tagColumns && !word?.startsWith('@') ? tagColumns[1] : start, end,
+    ];
+  };
+
+  if (word && wordLine !== undefined) {
+    const lineNumber = Math.min((source ? line : commentLoc.start.line) + wordLine, commentLoc.end.line);
+    const columns = getColumnsAfterTag(lineNumber);
+    return findWord(word, lineNumber, [
+      columns,
+    ]) ?? getLocation(columns, lineNumber);
+  }
+
   const location = word && (
-    part !== 'tag' && !wordPosition && ownColumns && findWord(ownColumns) ||
-    findWordInLines()
+    searchedSource && part && part !== 'tag' && findWord(word, line, searchedSource.map((_, offset) => {
+      return getPartColumns(part, offset);
+    })) ||
+    findWord(word, source ? line : commentLoc.start.line, Array.from({
+      length: searchedSource ? searchedSource.length : commentLoc.end.line - commentLoc.start.line + 1,
+    }, (_, offset) => {
+      return getColumnsAfterTag((source ? line : commentLoc.start.line) + offset);
+    }))
   );
   if (location) {
     return location;
@@ -274,7 +323,7 @@ const getReportLocation = ({
   const endOfType = source && partColumns && part === 'type' && getEndOfType(lines, line, source);
 
   return {
-    ...getLocation(columns),
+    ...getLocation(partColumns || getColumns(line)),
     ...endOfType && {
       end: endOfType,
     },

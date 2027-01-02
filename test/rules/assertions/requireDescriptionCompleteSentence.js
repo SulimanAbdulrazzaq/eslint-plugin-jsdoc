@@ -417,7 +417,7 @@ export default /** @type {import('../index.js').TestCases} */ ({
       `,
       errors: [
         {
-          line: 3,
+          line: 4,
           message: 'A line of text is started with an uppercase character, but the preceding line does not end the sentence.',
         },
       ],
@@ -1075,7 +1075,7 @@ export default /** @type {import('../index.js').TestCases} */ ({
       `,
       errors: [
         {
-          line: 3,
+          line: 4,
           message: 'A line of text is started with an uppercase character, but the preceding line does not end the sentence.',
         },
       ],
