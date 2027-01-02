@@ -2494,6 +2494,29 @@ export default /** @type {import('../index.js').TestCases} */ ({
     },
     {
       code: `
+        /**
+         * # My module
+         *
+         *
+         * @module my-module
+         */
+      `,
+    },
+    {
+      code: `
+        /**
+         * # Overview
+         *
+         *
+         * ## Details
+         *
+         *
+         */
+        function quux () {}
+      `,
+    },
+    {
+      code: `
         /** {@inheritDoc SomeClass} */
       `,
     },

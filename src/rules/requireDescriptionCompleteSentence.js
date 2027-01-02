@@ -164,7 +164,10 @@ const validateDescription = (
 
   const descriptionNoHeadings = description.replaceAll(/^\s*#[^\n]*(\n|$)/gmv, '');
 
-  const paragraphs = extractParagraphs(descriptionNoHeadings).filter(Boolean);
+  // Blank lines after a removed heading are not a paragraph
+  const paragraphs = extractParagraphs(descriptionNoHeadings).filter((paragraph) => {
+    return paragraph.trim();
+  });
 
   return paragraphs.some((paragraph, parIdx) => {
     if (hasOnlyUrls(paragraph)) {

@@ -1143,6 +1143,23 @@ const code = (parameter) => 123;
 export class ClassExemple {
 }
 
+/**
+ * # My module
+ *
+ *
+ * @module my-module
+ */
+
+/**
+ * # Overview
+ *
+ *
+ * ## Details
+ *
+ *
+ */
+function quux () {}
+
 /** {@inheritDoc SomeClass} */
 
 /**
