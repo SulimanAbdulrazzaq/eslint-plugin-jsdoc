@@ -275,6 +275,41 @@ function quux (a) {}
 function quux () {}
 // Settings: {"jsdoc":{"tagNamePreference":{"throws":false}}}
 // Message: @template T not in use
+
+/**
+ * @template Options
+ * @template Unused
+ * @typedef {{create(options: Options, targets: readonly string[] | undefined): void}} Entry
+ */
+// Message: @template Unused not in use
+
+/**
+ * @template T
+ * @template U
+ */
+class Box {
+  constructor () {
+    // {U}
+    /* @type {U} */
+    /** @type {T[]} */
+    this.items = [];
+  }
+}
+// Message: @template U not in use
+
+/**
+ * @template T
+ * @template U
+ */
+function createStack () {
+  // {U}
+  /* @type {U} */
+  /** @type {T[]} */
+  const items = [];
+
+  return items;
+}
+// Message: @template U not in use
 ````
 
 
@@ -692,5 +727,57 @@ function * quux (a) {}
  * @property {number} length
  */
 // Settings: {"jsdoc":{"tagNamePreference":{"property":false}}}
+
+/**
+ * @template Options
+ * @typedef {{create(options: Options, targets: readonly string[] | undefined): void}} Entry
+ */
+
+/**
+ * @template T
+ * @param {{get value(): T}} box
+ */
+function quux (box) {}
+
+/**
+ * @template T
+ */
+class Box {
+  constructor () {
+    /** @type {T[]} */
+    this.items = [];
+  }
+}
+
+/**
+ * @template T
+ */
+export class Box {
+  first () {
+    return /** @type {T} */ (this.items[0]);
+  }
+}
+
+/**
+ * @template [T=void]
+ */
+export function deferred () {
+  /** @type {(value: T) => void} */
+  let resolve;
+
+  /** @type {Promise<T>} */
+  const promise = new Promise((res) => {
+    resolve = res;
+  });
+
+  return {promise, resolve};
+}
+
+/**
+ * @template T
+ */
+function createSet () {
+  return new Set(/** @type {T[]} */ ([]));
+}
 ````
 

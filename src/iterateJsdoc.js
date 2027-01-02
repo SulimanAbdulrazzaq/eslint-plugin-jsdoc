@@ -1321,12 +1321,12 @@ const makeUtils = () => {
     jsdoc.source.some(({
       tokens: {
         description,
-        end,
         tag,
       },
     }, idx) => {
+      // The closing line may have text, which is still part of the description
       /* c8 ignore next 3 -- Already checked */
-      if (idx && (tag || end)) {
+      if (idx && tag) {
         return true;
       }
 
@@ -1968,7 +1968,17 @@ const makeUtils = () => {
         'inheritdoc',
       ],
     ];
-    if (exemptedBy.length && utils.getPresentTags(exemptedBy).length) {
+    if (
+      exemptedBy.length && (
+        utils.getPresentTags(exemptedBy).length ||
+        // TSDoc only has the inline form, e.g., `{@inheritDoc Foo.bar}`
+        utils.getInlineTags().some(({
+          tag,
+        }) => {
+          return exemptedBy.includes(tag);
+        })
+      )
+    ) {
       return true;
     }
 

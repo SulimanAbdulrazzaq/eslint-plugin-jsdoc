@@ -2516,6 +2516,33 @@ export default /** @type {import('../index.js').TestCases} */ ({
         parser: typescriptEslintParser,
       },
     },
+    {
+      code: `
+          /**
+           * @overload
+           * @param {string} foo
+           * @returns {string}
+           *
+           * @param {string} foo
+           * @returns {string}
+           * @returns {number}
+           */
+          function quux (foo) {
+            return foo;
+          }
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'Found more than one @returns declaration.',
+        },
+      ],
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
   ],
   valid: [
     {
@@ -2719,6 +2746,16 @@ export default /** @type {import('../index.js').TestCases} */ ({
            * @inheritdoc
            */
           function quux (foo) {
+          }
+      `,
+    },
+    {
+      code: `
+          /**
+           * {@inheritDoc Foo.bar}
+           */
+          function quux (foo) {
+            return foo;
           }
       `,
     },
@@ -3714,6 +3751,80 @@ export default /** @type {import('../index.js').TestCases} */ ({
       `,
       languageOptions: {
         parser: typescriptEslintParser,
+      },
+    },
+    {
+      code: `
+          /**
+           * @overload
+           * @param {string} foo
+           * @returns {string}
+           *
+           * @overload
+           * @param {number} foo
+           * @returns {number}
+           *
+           * @param {string | number} foo
+           * @returns {string | number}
+           */
+          function quux (foo) {
+            return foo;
+          }
+      `,
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
+    {
+      code: `
+          /**
+           * @overload
+           * @param {string} foo
+           * @returns {string}
+           *
+           * @overload
+           * @param {number} foo
+           * @returns {number}
+           */
+          function quux (foo) {
+            return foo;
+          }
+      `,
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
+    {
+      code: `
+          /**
+           * @overload
+           * @this {Foo}
+           * @param {string} foo
+           * @returns {string}
+           *
+           * @overload
+           * @param {number} foo
+           * @this {Foo}
+           * @param {number} bar
+           * @returns {number}
+           *
+           * @this {Foo}
+           * @param {string | number} foo
+           * @param {number} [bar]
+           * @returns {string | number}
+           */
+          function quux (foo, bar) {
+            return foo;
+          }
+      `,
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
       },
     },
   ],

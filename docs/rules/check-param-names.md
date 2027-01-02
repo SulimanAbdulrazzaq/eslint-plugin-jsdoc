@@ -1100,6 +1100,26 @@ const update = time => (/* frame */ time);
  */
 function quux (...[, b]) {}
 // Message: Expected @param name to be "b". Got "a".
+
+/**
+ * @overload
+ * @param {string} foo
+ * @returns {string}
+ *
+ * @param {string} foo
+ * @param {string} foo
+ * @returns {string}
+ */
+function quux (foo) {}
+// Settings: {"jsdoc":{"mode":"typescript"}}
+// Message: Duplicate @param "foo"
+
+/**
+ * @param use
+ * @param info
+ */
+const fixture = async ({}, use, workerInfo) => {};
+// Message: Expected @param names to be "use, workerInfo". Got "use, info".
 ````
 
 
@@ -1111,6 +1131,26 @@ function quux (...[, b]) {}
 The following patterns are not considered problems:
 
 ````ts
+/**
+ * @param props
+ * @param props.'data-id'
+ * @param props.'data-id'.value
+ */
+function quux ({'data-id': {value}}) {}
+
+/**
+ * @param props
+ * @param props.id
+ */
+function quux ({id, 'data id': {value}}) {}
+
+/**
+ * @param props
+ * @param [props.'data id']
+ * @param [props.'data id'.value]
+ */
+function quux ({'data id': {value}}) {}
+
 /**
  * @param {boolean} cfg
  * @param {string} cfg.name
@@ -1741,5 +1781,79 @@ function quux (...[, b, c = 1, ...d]) {}
  * @param b B
  */
 function quux (...[{a}, b]) {}
+
+/**
+ * Visit nodes.
+ *
+ * @overload
+ * @param {Tree} tree
+ *   Tree to traverse.
+ * @param {Test} check
+ *   Test.
+ * @param {Visitor} visitor
+ *   Handle each node.
+ * @returns {undefined}
+ *   Nothing.
+ *
+ * @overload
+ * @param {Tree} tree
+ * @param {Visitor} visitor
+ * @returns {undefined}
+ *
+ * @param {Tree} tree
+ * @param {Test | Visitor} testOrVisitor
+ * @param {Visitor} [maybeVisitor]
+ * @returns {undefined}
+ */
+function visit (tree, testOrVisitor, maybeVisitor) {}
+// Settings: {"jsdoc":{"mode":"typescript"}}
+
+/**
+ * @param use
+ * @param workerInfo
+ */
+const fixture = async ({}, use, workerInfo) => {};
+
+/**
+ * @param fixtures
+ * @param use
+ * @param workerInfo
+ */
+const fixture = async ({}, use, workerInfo) => {};
+
+/**
+ * @param first
+ * @param second
+ */
+const fixture = ({}, ...[first, second]) => {};
+
+/**
+ * @param root1
+ * @param root1.page
+ * @param root1.title
+ */
+const fixture = ([], {page, title}) => {};
+
+/**
+ * @overload
+ * @this {Foo}
+ * @param {string} foo
+ * @returns {string}
+ *
+ * @overload
+ * @param {number} foo
+ * @this {Foo}
+ * @param {number} bar
+ * @returns {number}
+ *
+ * @this {Foo}
+ * @param {string | number} foo
+ * @param {number} [bar]
+ * @returns {string | number}
+ */
+function quux (foo, bar) {
+  return foo;
+}
+// Settings: {"jsdoc":{"mode":"typescript"}}
 ````
 

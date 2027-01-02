@@ -105,7 +105,7 @@ expected to have an accompanying name path, though they have some
 indicative value without one; these may also allow names to be defined
 in another manner elsewhere in the block); you can use
 `settings.jsdoc.structuredTags` with the `required` key set to "name" if you
-wish to require name paths on a tag-by-tag basis. Defaults to `true`.
+wish to require name paths on a tag-by-tag basis. Defaults to `false`.
 
 
 <a name="user-content-valid-types-context-and-settings"></a>
@@ -333,6 +333,12 @@ function foo(bar) {}
  */
 // Settings: {"jsdoc":{"mode":"closure"}}
 // Message: @interface should not have a name in "closure" mode.
+
+/**
+ * @typedef {SomeType} NS..Type
+ */
+// Settings: {"jsdoc":{"mode":"typescript"}}
+// Message: Syntax error in name: NS..Type
 
 /**
  * @aCustomTag name
@@ -691,10 +697,30 @@ let UserDefinedGCCType;
 function quux (foo, bar, baz) {}
 
 /**
+ * @typedef {import('./jsx-classic.js').Element} h.JSX.Element
+ * @typedef {import('./jsx-classic.js').IntrinsicElements} h.JSX.IntrinsicElements
+ */
+// Settings: {"jsdoc":{"mode":"typescript"}}
+
+/**
  * @this {Navigator}
  */
 function quux () {}
 // Settings: {"jsdoc":{"mode":"closure"}}
+
+/**
+ * @this {Navigator} The navigator.
+ */
+function quux () {}
+// Settings: {"jsdoc":{"mode":"closure"}}
+
+/**
+ * @this {TokenizeContext}
+ *   Context.
+ * @type {Tokenizer}
+ */
+function tokenizeAutolink (effects, ok, nok) {}
+// Settings: {"jsdoc":{"mode":"typescript"}}
 
 /**
  * @export {SomeType}

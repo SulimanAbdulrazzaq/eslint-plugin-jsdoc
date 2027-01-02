@@ -566,9 +566,22 @@ class Foo {
 /** @typedef {(path, options: Missing1) => Missing2} Predicate */
 // Message: The type 'Missing1' is undefined.
 
+/** @typedef {{(path, options: Missing1): string, new (path, options): Missing2}} Print */
+// Message: The type 'Missing1' is undefined.
+
 /** @param {function(Missing): void} callback */
 function quux (callback) {}
 // Message: The type 'Missing' is undefined.
+
+function quux () {
+  class Local {}
+}
+
+function corge () {
+  return /** @type {Local} */ (/** @type {unknown} */ (getItem()));
+}
+// Settings: {"jsdoc":{"mode":"typescript"}}
+// Message: The type 'Local' is undefined.
 ````
 
 
@@ -1658,6 +1671,11 @@ function quux (a, b, c, d, e, f, g) {}
  * @typedef {{print(path, options): string}} Printer
  */
 
+/**
+ * @typedef {{(path, options): string}} Print
+ * @typedef {{new (path, options): string}} PrinterClass
+ */
+
 /** @typedef {(value: unknown) => value is string} IsString */
 
 /**
@@ -1723,5 +1741,23 @@ class Foo {
 
 /** See {@link Foo.bar} and {@link Foo.baz}. */
 const a = 5;
+
+function quux () {
+  const parser = getParser();
+
+  return /** @type {typeof parser.state} */ (/** @type {unknown} */ (parser.current));
+}
+// Settings: {"jsdoc":{"mode":"typescript"}}
+
+function quux () {
+  class Item {}
+
+  return getItems();
+
+  /**
+   * @typedef {Item[]} Items
+   */
+}
+// Settings: {"jsdoc":{"mode":"typescript"}}
 ````
 

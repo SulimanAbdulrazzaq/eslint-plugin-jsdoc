@@ -285,6 +285,16 @@ The following patterns are considered problems:
 // "jsdoc/type-formatting": ["error"|"warn", {"objectFieldSeparator":"semicolon","objectFieldSeparatorTrailingPunctuation":true}]
 // Message: Inconsistent semicolon separator usage
 
+/** @type {{[K in 'a' | 'b']: number}} */
+// "jsdoc/type-formatting": ["error"|"warn", {"objectFieldSeparatorTrailingPunctuation":true}]
+// Message: Inconsistent double string quotes usage
+
+/**
+ * @type {{a: {[K in keyof T]: T[K];}, b: string}}
+ */
+// "jsdoc/type-formatting": ["error"|"warn", {"objectFieldSeparatorTrailingPunctuation":true,"separatorForSingleObjectField":true}]
+// Message: Inconsistent comma separator usage
+
 /**
  * @param {{a: string; b: number; c: boolean,}} cfg
  */
@@ -700,6 +710,31 @@ function quux (cfg) {}
  *   foo The foo */\r
 function quux (foo) {}
 // Message: Array bracket style should be square
+
+/**
+ * @param {{a: {}}} cfg
+ */
+// "jsdoc/type-formatting": ["error"|"warn", {"objectFieldSeparatorTrailingPunctuation":true}]
+// Message: Inconsistent comma separator usage
+
+/**
+ * @param
+ * {Array<string>} cfg The items
+ */
+// Message: Array bracket style should be square
+
+/**
+ * @returns
+ *   {Array<string>}
+ */
+// Message: Array bracket style should be square
+
+/**
+ * @type {typeof Array<string[]>[]}
+ */
+// Settings: {"jsdoc":{"mode":"typescript"}}
+// "jsdoc/type-formatting": ["error"|"warn", {"arrayBrackets":"angle"}]
+// Message: Array bracket style should be angle
 ````
 
 
@@ -711,6 +746,12 @@ function quux (foo) {}
 The following patterns are not considered problems:
 
 ````ts
+/** @type {{[K in keyof T]: T[K]}} */
+// "jsdoc/type-formatting": ["error"|"warn", {"objectFieldSeparatorTrailingPunctuation":true,"separatorForSingleObjectField":true}]
+
+/** @type {{[K in keyof T]: T[K];}} */
+// "jsdoc/type-formatting": ["error"|"warn", {"objectFieldSeparator":"semicolon","objectFieldSeparatorTrailingPunctuation":true}]
+
 /**
  * @typedef {[
  *   [A, B],
@@ -937,5 +978,37 @@ function quux (foo) {}
  */
 function quux (names) {}
 // "jsdoc/type-formatting": ["error"|"warn", {"arrayBrackets":"angle"}]
+
+/**
+ * @param {{}} cfg
+ */
+// "jsdoc/type-formatting": ["error"|"warn", {"objectFieldSeparatorTrailingPunctuation":true}]
+
+/**
+ * @param {{}} cfg
+ */
+// "jsdoc/type-formatting": ["error"|"warn", {"objectTypeBracketSpacing":" "}]
+
+/**
+ * @type {typeof someValue[]}
+ */
+// Settings: {"jsdoc":{"mode":"typescript"}}
+// "jsdoc/type-formatting": ["error"|"warn", {"arrayBrackets":"angle"}]
+
+/**
+ * @type {typeof Array<string>}
+ */
+// Settings: {"jsdoc":{"mode":"typescript"}}
+
+/**
+ * @type {typeof someValue[][]}
+ */
+// Settings: {"jsdoc":{"mode":"typescript"}}
+// "jsdoc/type-formatting": ["error"|"warn", {"arrayBrackets":"angle"}]
+
+/**
+ * @type {typeof Array<string>[]}
+ */
+// Settings: {"jsdoc":{"mode":"typescript"}}
 ````
 

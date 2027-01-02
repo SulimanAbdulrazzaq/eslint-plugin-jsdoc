@@ -1002,6 +1002,98 @@ export default /** @type {import('../index.js').TestCases} */ ({
         },
       ],
     },
+    {
+      code: `
+        /**
+         * @returns {string} The version.
+         */
+        function quux () {
+          try {
+            return readVersion();
+          } catch (error) {
+            console.error(error);
+            process.exitCode = 1;
+          }
+        }
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'JSDoc @returns declaration present but return expression not available in function.',
+        },
+      ],
+    },
+    {
+      code: `
+        /**
+         * @returns {string} The version.
+         */
+        function quux () {
+          if (version) {
+            return version;
+          }
+
+          process.emitWarning('No version');
+        }
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'JSDoc @returns declaration present but return expression not available in function.',
+        },
+      ],
+    },
+    {
+      code: `
+          /**
+           * @overload
+           * @param {string} foo
+           * @returns {string}
+           *
+           * @param {string} foo
+           * @returns {string}
+           * @returns {number}
+           */
+          function quux (foo) {
+            return foo;
+          }
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'Found more than one @returns declaration.',
+        },
+      ],
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
+    {
+      code: `
+          /**
+           * @overload
+           * @param {string} foo
+           * @returns {string}
+           *
+           * @param {string} foo
+           * @returns {string}
+           */
+          function quux (foo) {}
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'JSDoc @returns declaration present but return expression not available in function.',
+        },
+      ],
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
   ],
   valid: [
     {
@@ -2242,6 +2334,110 @@ export default /** @type {import('../index.js').TestCases} */ ({
           exemptAsync: false,
         },
       ],
+    },
+    {
+      code: `
+        /**
+         * @returns {string} The version.
+         */
+        function quux () {
+          try {
+            return readVersion();
+          } catch (error) {
+            console.error(error);
+            process.exit(1);
+          }
+        }
+      `,
+    },
+    {
+      code: `
+        /**
+         * @returns {string} The version.
+         */
+        function quux () {
+          if (version) {
+            return version;
+          }
+
+          console.error('No version');
+          process.exit(1);
+        }
+      `,
+    },
+    {
+      code: `
+          /**
+           * @overload
+           * @param {string} foo
+           * @returns {string}
+           *
+           * @overload
+           * @param {number} foo
+           * @returns {number}
+           *
+           * @param {string | number} foo
+           * @returns {string | number}
+           */
+          function quux (foo) {
+            return foo;
+          }
+      `,
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
+    {
+      code: `
+          /**
+           * @overload
+           * @param {string} foo
+           * @returns {string}
+           *
+           * @overload
+           * @param {number} foo
+           * @returns {number}
+           */
+          function quux (foo) {
+            return foo;
+          }
+      `,
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
+    {
+      code: `
+          /**
+           * @overload
+           * @this {Foo}
+           * @param {string} foo
+           * @returns {string}
+           *
+           * @overload
+           * @param {number} foo
+           * @this {Foo}
+           * @param {number} bar
+           * @returns {number}
+           *
+           * @this {Foo}
+           * @param {string | number} foo
+           * @param {number} [bar]
+           * @returns {string | number}
+           */
+          function quux (foo, bar) {
+            return foo;
+          }
+      `,
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
     },
   ],
 });

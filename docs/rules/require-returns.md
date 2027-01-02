@@ -999,6 +999,21 @@ function quux () {
   });
 }
 // Message: Missing JSDoc @returns declaration.
+
+/**
+ * @overload
+ * @param {string} foo
+ * @returns {string}
+ *
+ * @param {string} foo
+ * @returns {string}
+ * @returns {number}
+ */
+function quux (foo) {
+  return foo;
+}
+// Settings: {"jsdoc":{"mode":"typescript"}}
+// Message: Found more than one @returns declaration.
 ````
 
 
@@ -1124,6 +1139,13 @@ const quux = (bar) => bar.filter(({ corge }) => corge())
  * @inheritdoc
  */
 function quux (foo) {
+}
+
+/**
+ * {@inheritDoc Foo.bar}
+ */
+function quux (foo) {
+  return foo;
 }
 
 /**
@@ -1678,5 +1700,58 @@ function quux () {
     });
   });
 }
+
+/**
+ * @overload
+ * @param {string} foo
+ * @returns {string}
+ *
+ * @overload
+ * @param {number} foo
+ * @returns {number}
+ *
+ * @param {string | number} foo
+ * @returns {string | number}
+ */
+function quux (foo) {
+  return foo;
+}
+// Settings: {"jsdoc":{"mode":"typescript"}}
+
+/**
+ * @overload
+ * @param {string} foo
+ * @returns {string}
+ *
+ * @overload
+ * @param {number} foo
+ * @returns {number}
+ */
+function quux (foo) {
+  return foo;
+}
+// Settings: {"jsdoc":{"mode":"typescript"}}
+
+/**
+ * @overload
+ * @this {Foo}
+ * @param {string} foo
+ * @returns {string}
+ *
+ * @overload
+ * @param {number} foo
+ * @this {Foo}
+ * @param {number} bar
+ * @returns {number}
+ *
+ * @this {Foo}
+ * @param {string | number} foo
+ * @param {number} [bar]
+ * @returns {string | number}
+ */
+function quux (foo, bar) {
+  return foo;
+}
+// Settings: {"jsdoc":{"mode":"typescript"}}
 ````
 

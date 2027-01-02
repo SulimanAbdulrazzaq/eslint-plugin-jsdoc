@@ -167,6 +167,57 @@ export default {
     },
     {
       code: `
+        /** @type {{[K in 'a' | 'b']: number}} */
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'Inconsistent double string quotes usage',
+        },
+        {
+          line: 2,
+          message: 'Inconsistent double string quotes usage',
+        },
+      ],
+      options: [
+        {
+          objectFieldSeparatorTrailingPunctuation: true,
+        },
+      ],
+      output: `
+        /** @type {{[K in "a" | "b"]: number}} */
+      `,
+    },
+    {
+      code: `
+        /**
+         * @type {{a: {[K in keyof T]: T[K];}, b: string}}
+         */
+      `,
+      errors: [
+        {
+          line: 3,
+          message: 'Inconsistent comma separator usage',
+        },
+        {
+          line: 3,
+          message: 'Inconsistent comma separator usage',
+        },
+      ],
+      options: [
+        {
+          objectFieldSeparatorTrailingPunctuation: true,
+          separatorForSingleObjectField: true,
+        },
+      ],
+      output: `
+        /**
+         * @type {{a: {[K in keyof T]: T[K]}, b: string,}}
+         */
+      `,
+    },
+    {
+      code: `
         /**
          * @param {{a: string; b: number; c: boolean,}} cfg
          */
@@ -1774,8 +1825,119 @@ export default {
       ],
       output: '/**\r\n * @param {string[]} foo The foo */\r\nfunction quux (foo) {}\r\n',
     },
+    {
+      code: `
+        /**
+         * @param {{a: {}}} cfg
+         */
+      `,
+      errors: [
+        {
+          line: 3,
+          message: 'Inconsistent comma separator usage',
+        },
+      ],
+      options: [
+        {
+          objectFieldSeparatorTrailingPunctuation: true,
+        },
+      ],
+      output: `
+        /**
+         * @param {{a: {},}} cfg
+         */
+      `,
+    },
+    {
+      code: `
+        /**
+         * @param
+         * {Array<string>} cfg The items
+         */
+      `,
+      errors: [
+        {
+          line: 3,
+          message: 'Array bracket style should be square',
+        },
+      ],
+      output: `
+        /**
+         * @param {string[]} cfg The items
+         */
+      `,
+    },
+    {
+      code: `
+        /**
+         * @returns
+         *   {Array<string>}
+         */
+      `,
+      errors: [
+        {
+          line: 3,
+          message: 'Array bracket style should be square',
+        },
+      ],
+      output: `
+        /**
+         * @returns {string[]}
+         */
+      `,
+    },
+    {
+      code: `
+        /**
+         * @type {typeof Array<string[]>[]}
+         */
+      `,
+      errors: [
+        {
+          line: 3,
+          message: 'Array bracket style should be angle',
+        },
+      ],
+      options: [
+        {
+          arrayBrackets: 'angle',
+        },
+      ],
+      output: `
+        /**
+         * @type {typeof Array<Array<string>>[]}
+         */
+      `,
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
   ],
   valid: [
+    {
+      code: `
+        /** @type {{[K in keyof T]: T[K]}} */
+      `,
+      options: [
+        {
+          objectFieldSeparatorTrailingPunctuation: true,
+          separatorForSingleObjectField: true,
+        },
+      ],
+    },
+    {
+      code: `
+        /** @type {{[K in keyof T]: T[K];}} */
+      `,
+      options: [
+        {
+          objectFieldSeparator: 'semicolon',
+          objectFieldSeparatorTrailingPunctuation: true,
+        },
+      ],
+    },
     {
       code: `
         /**
@@ -2324,6 +2486,88 @@ export default {
           arrayBrackets: 'angle',
         },
       ],
+    },
+    {
+      code: `
+        /**
+         * @param {{}} cfg
+         */
+      `,
+      options: [
+        {
+          objectFieldSeparatorTrailingPunctuation: true,
+        },
+      ],
+    },
+    {
+      code: `
+        /**
+         * @param {{}} cfg
+         */
+      `,
+      options: [
+        {
+          objectTypeBracketSpacing: ' ',
+        },
+      ],
+    },
+    {
+      code: `
+        /**
+         * @type {typeof someValue[]}
+         */
+      `,
+      options: [
+        {
+          arrayBrackets: 'angle',
+        },
+      ],
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
+    {
+      code: `
+        /**
+         * @type {typeof Array<string>}
+         */
+      `,
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
+    {
+      code: `
+        /**
+         * @type {typeof someValue[][]}
+         */
+      `,
+      options: [
+        {
+          arrayBrackets: 'angle',
+        },
+      ],
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
+    {
+      code: `
+        /**
+         * @type {typeof Array<string>[]}
+         */
+      `,
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
     },
   ],
 };

@@ -619,6 +619,58 @@ function quux () {
 }
 // "jsdoc/require-returns-check": ["error"|"warn", {"exemptAsync":false}]
 // Message: JSDoc @returns declaration present but return expression not available in function.
+
+/**
+ * @returns {string} The version.
+ */
+function quux () {
+  try {
+    return readVersion();
+  } catch (error) {
+    console.error(error);
+    process.exitCode = 1;
+  }
+}
+// Message: JSDoc @returns declaration present but return expression not available in function.
+
+/**
+ * @returns {string} The version.
+ */
+function quux () {
+  if (version) {
+    return version;
+  }
+
+  process.emitWarning('No version');
+}
+// Message: JSDoc @returns declaration present but return expression not available in function.
+
+/**
+ * @overload
+ * @param {string} foo
+ * @returns {string}
+ *
+ * @param {string} foo
+ * @returns {string}
+ * @returns {number}
+ */
+function quux (foo) {
+  return foo;
+}
+// Settings: {"jsdoc":{"mode":"typescript"}}
+// Message: Found more than one @returns declaration.
+
+/**
+ * @overload
+ * @param {string} foo
+ * @returns {string}
+ *
+ * @param {string} foo
+ * @returns {string}
+ */
+function quux (foo) {}
+// Settings: {"jsdoc":{"mode":"typescript"}}
+// Message: JSDoc @returns declaration present but return expression not available in function.
 ````
 
 
@@ -1502,5 +1554,82 @@ function quux () {
   });
 }
 // "jsdoc/require-returns-check": ["error"|"warn", {"exemptAsync":false}]
+
+/**
+ * @returns {string} The version.
+ */
+function quux () {
+  try {
+    return readVersion();
+  } catch (error) {
+    console.error(error);
+    process.exit(1);
+  }
+}
+
+/**
+ * @returns {string} The version.
+ */
+function quux () {
+  if (version) {
+    return version;
+  }
+
+  console.error('No version');
+  process.exit(1);
+}
+
+/**
+ * @overload
+ * @param {string} foo
+ * @returns {string}
+ *
+ * @overload
+ * @param {number} foo
+ * @returns {number}
+ *
+ * @param {string | number} foo
+ * @returns {string | number}
+ */
+function quux (foo) {
+  return foo;
+}
+// Settings: {"jsdoc":{"mode":"typescript"}}
+
+/**
+ * @overload
+ * @param {string} foo
+ * @returns {string}
+ *
+ * @overload
+ * @param {number} foo
+ * @returns {number}
+ */
+function quux (foo) {
+  return foo;
+}
+// Settings: {"jsdoc":{"mode":"typescript"}}
+
+/**
+ * @overload
+ * @this {Foo}
+ * @param {string} foo
+ * @returns {string}
+ *
+ * @overload
+ * @param {number} foo
+ * @this {Foo}
+ * @param {number} bar
+ * @returns {number}
+ *
+ * @this {Foo}
+ * @param {string | number} foo
+ * @param {number} [bar]
+ * @returns {string | number}
+ */
+function quux (foo, bar) {
+  return foo;
+}
+// Settings: {"jsdoc":{"mode":"typescript"}}
 ````
 

@@ -8,6 +8,31 @@ export default /** @type {import('../index.js').TestCases} */ ({
     {
       code: `
         /**
+         * @param root1
+         * @param root1.a
+         * @param root2
+         */
+        function quux ({}, {a}, {b}) {}
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'Missing JSDoc @param "root2.b" declaration.',
+        },
+      ],
+      output: `
+        /**
+         * @param root1
+         * @param root1.a
+         * @param root2
+         * @param root2.b
+         */
+        function quux ({}, {a}, {b}) {}
+      `,
+    },
+    {
+      code: `
+        /**
          * Desc.
          * @param a A.
          * @example
@@ -4124,8 +4149,115 @@ export default /** @type {import('../index.js').TestCases} */ ({
         function quux (...[, b, c = 1, {d}]) {}
       `,
     },
+    {
+      code: `
+          /**
+           * {@inheritDoc Foo.bar}
+           */
+          function quux (foo) {
+
+          }
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'Missing JSDoc @param "foo" declaration.',
+        },
+      ],
+      options: [
+        {
+          exemptedBy: [
+            'notPresent',
+          ],
+        },
+      ],
+      output: `
+          /**
+           * {@inheritDoc Foo.bar}
+           * @param foo
+           */
+          function quux (foo) {
+
+          }
+      `,
+    },
+    {
+      code: `
+        /**
+         *
+         */
+        function quux ({'data-id': {value}, 0: [first] = []}) {}
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'Missing JSDoc @param "root0" declaration for the destructured parameter `{\'data-id\': {value}, 0: [first] = []}`.',
+        },
+        {
+          line: 2,
+          message: 'Missing JSDoc @param "root0.\'data-id\'" declaration.',
+        },
+        {
+          line: 2,
+          message: 'Missing JSDoc @param "root0.\'data-id\'.value" declaration.',
+        },
+        {
+          line: 2,
+          message: 'Missing JSDoc @param "root0.0" declaration.',
+        },
+        {
+          line: 2,
+          message: 'Missing JSDoc @param "root0.0.0" declaration.',
+        },
+      ],
+      output: `
+        /**
+         *
+         * @param root0
+         * @param root0.'data-id'
+         * @param root0.'data-id'.value
+         * @param root0.0
+         * @param root0.0.0
+         */
+        function quux ({'data-id': {value}, 0: [first] = []}) {}
+      `,
+    },
+    {
+      code: `
+        /**
+         *
+         */
+        function quux ({id, 'data id': {value}}) {}
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'Missing JSDoc @param "root0" declaration for the destructured parameter `{id, \'data id\': {value}}`.',
+        },
+        {
+          line: 2,
+          message: 'Missing JSDoc @param "root0.id" declaration.',
+        },
+      ],
+      output: `
+        /**
+         *
+         * @param root0
+         * @param root0.id
+         */
+        function quux ({id, 'data id': {value}}) {}
+      `,
+    },
   ],
   valid: [
+    {
+      code: `
+        /**
+         * @param props
+         */
+        function quux ({'data id': value}) {}
+      `,
+    },
     {
       code: `
           /**
@@ -4216,6 +4348,16 @@ export default /** @type {import('../index.js').TestCases} */ ({
       code: `
           /**
            * @inheritDoc
+           */
+          function quux (foo) {
+
+          }
+      `,
+    },
+    {
+      code: `
+          /**
+           * {@inheritDoc Foo.bar}
            */
           function quux (foo) {
 
@@ -5512,6 +5654,17 @@ export default /** @type {import('../index.js').TestCases} */ ({
          * Desc.
          */
         function quux (...{length}) {}
+      `,
+    },
+    {
+      code: `
+        /**
+         * @param root1
+         * @param root1.a
+         * @param root2
+         * @param root2.b
+         */
+        function quux ({}, {a}, {b}) {}
       `,
     },
   ],
