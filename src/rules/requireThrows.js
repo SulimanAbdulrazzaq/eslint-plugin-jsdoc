@@ -106,7 +106,8 @@ const callsDocumentedThrower = (call, context, settings, tagNames) => {
   }
 
   const {
-    sourceCode,
+    // @ts-expect-error ESLint < 8.40
+    sourceCode = context.getSourceCode(),
   } = context;
 
   /** @type {import('eslint').Scope.Scope|null} */

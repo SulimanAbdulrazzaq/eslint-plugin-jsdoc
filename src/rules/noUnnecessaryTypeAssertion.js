@@ -133,7 +133,7 @@ export default iterateJsdoc(({
   const services =
     /**
      * @type {import('@typescript-eslint/utils').ParserServices}
-     */ (context.sourceCode.parserServices);
+     */ (sourceCode.parserServices);
 
   /* c8 ignore next 10 -- Guard */
   if (!services || !services.program) {
