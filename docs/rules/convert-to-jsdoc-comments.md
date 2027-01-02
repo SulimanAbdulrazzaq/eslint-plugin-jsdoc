@@ -106,6 +106,24 @@ What style of comments to which to apply JSDoc conversion.
 
 Defaults to `both`.
 
+<a name="user-content-convert-to-jsdoc-comments-options-publiconly"></a>
+<a name="convert-to-jsdoc-comments-options-publiconly"></a>
+### <code>publicOnly</code>
+
+This option will insist that only the comments of what is exported from
+the module are converted, such as an exported variable or function, or a field
+of an exported class, but not a variable within an exported function.
+May be a boolean or object. If set to `true`, the defaults below will be
+used. If unset, converting will not be limited to exports.
+
+This object supports the following optional boolean keys (`false` unless
+otherwise noted):
+
+- `ancestorsOnly` - Optimization to only check node ancestors to check if node is exported
+- `esm` - ESM exports are checked (Defaults to `true`)
+- `cjs` - CommonJS exports are checked (Defaults to `true`)
+- `window` - Window global exports are checked
+
 
 |||
 |---|---|
@@ -113,7 +131,7 @@ Defaults to `both`.
 |Tags|(N/A)|
 |Recommended|false|
 |Settings|`minLines`, `maxLines`|
-|Options|`enableFixer`, `enforceJsdocLineStyle`, `lineOrBlockStyle`, `allowedPrefixes`, `contexts`, `contextsAfter`, `contextsBeforeAndAfter`|
+|Options|`enableFixer`, `enforceJsdocLineStyle`, `lineOrBlockStyle`, `allowedPrefixes`, `contexts`, `contextsAfter`, `contextsBeforeAndAfter`, `publicOnly`|
 
 <a name="user-content-convert-to-jsdoc-comments-failing-examples"></a>
 <a name="convert-to-jsdoc-comments-failing-examples"></a>
@@ -370,6 +388,69 @@ export function quux () {}
 /* the global state */
 function quux () {}
 // Message: Block comments should be JSDoc-style.
+
+// Not exported
+const a = 1;
+
+// The size
+export const size = 20;
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":true}]
+// Message: Line comments should be JSDoc-style.
+
+// The size
+const size = getSize();
+
+export {size};
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":true}]
+// Message: Line comments should be JSDoc-style.
+
+const size = getSize(); /* The size */
+
+module.exports = {
+  max: size,
+};
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":true}]
+// Message: Block comments should be JSDoc-style.
+
+class Quux {
+  // The size
+  size = 20;
+
+  // Internal
+  #a = 1;
+}
+
+export default Quux;
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":true}]
+// Message: Line comments should be JSDoc-style.
+
+interface Quux {
+  // The size
+  size: number;
+}
+
+export type {Quux};
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":true}]
+// Message: Line comments should be JSDoc-style.
+
+exports.Quux = class {
+  // The size
+  size = 20;
+};
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":true}]
+// Message: Line comments should be JSDoc-style.
+
+// The size
+const size = getSize();
+
+window.size = size;
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":{"window":true}}]
+// Message: Line comments should be JSDoc-style.
+
+// The size
+var size = getSize();
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":{"window":true}}]
+// Message: Line comments should be JSDoc-style.
 ````
 
 
@@ -468,5 +549,79 @@ declare function quux (): void;
 ///<amd-module name="quux" />
 function quux () {}
 // "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"allowedPrefixes":[]}]
+
+export function example() {
+    /* Local implementation detail. */
+    const value = 1;
+
+    return value;
+}
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":true}]
+
+// Not exported
+const a = 1;
+
+export const b = a;
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":true}]
+
+// Exported as ESM only
+const a = 1;
+
+export {a};
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":{"esm":false}}]
+
+// Exported as CommonJS only
+const a = 1;
+
+module.exports.a = a;
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":{"cjs":false}}]
+
+// Exported later
+const a = 1;
+
+export {a};
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":{"ancestorsOnly":true}}]
+
+foo.Quux = class {
+  // Not exported
+  a = 1;
+};
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":true}]
+
+namespace Quux {
+  // Not exported
+  export const a = 1;
+}
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":true}]
+
+{
+  // Not exported
+  const a = 1;
+}
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":true}]
+
+// Not exported
+var size = getSize();
+
+window.size = size;
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":true}]
+
+export function quux () {
+  class Quux {
+    // Not exported
+    a = 1;
+  }
+
+  // Not exported
+  var b = 1;
+}
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":{"window":true}}]
+
+// Not exported
+const size = getSize();
+
+foo.size = size;
+foo({size});
+// "jsdoc/convert-to-jsdoc-comments": ["error"|"warn", {"publicOnly":true}]
 ````
 

@@ -22,7 +22,7 @@ Converts comments into JSDoc comments.
 |Tags|(N/A)|
 |Recommended|false|
 |Settings|`minLines`, `maxLines`|
-|Options|`enableFixer`, `enforceJsdocLineStyle`, `lineOrBlockStyle`, `allowedPrefixes`, `contexts`, `contextsAfter`, `contextsBeforeAndAfter`|
+|Options|`enableFixer`, `enforceJsdocLineStyle`, `lineOrBlockStyle`, `allowedPrefixes`, `contexts`, `contextsAfter`, `contextsBeforeAndAfter`, `publicOnly`|
 
 ## Failing examples
 

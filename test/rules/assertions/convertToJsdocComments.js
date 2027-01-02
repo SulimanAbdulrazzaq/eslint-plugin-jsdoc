@@ -954,6 +954,244 @@ export default /** @type {import('../index.js').TestCases} */ ({
         function quux () {}
       `,
     },
+    {
+      code: `
+        // Not exported
+        const a = 1;
+
+        // The size
+        export const size = 20;
+      `,
+      errors: [
+        {
+          line: 5,
+          message: 'Line comments should be JSDoc-style.',
+        },
+      ],
+      options: [
+        {
+          publicOnly: true,
+        },
+      ],
+      output: `
+        // Not exported
+        const a = 1;
+
+        /**
+         * The size
+         */
+        export const size = 20;
+      `,
+    },
+    {
+      code: `
+        // The size
+        const size = getSize();
+
+        export {size};
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'Line comments should be JSDoc-style.',
+        },
+      ],
+      options: [
+        {
+          publicOnly: true,
+        },
+      ],
+      output: `
+        /**
+         * The size
+         */
+        const size = getSize();
+
+        export {size};
+      `,
+    },
+    {
+      code: `
+        const size = getSize(); /* The size */
+
+        module.exports = {
+          max: size,
+        };
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'Block comments should be JSDoc-style.',
+        },
+      ],
+      options: [
+        {
+          publicOnly: true,
+        },
+      ],
+      output: `
+        /**
+         * The size
+         */
+        const size = getSize(); 
+
+        module.exports = {
+          max: size,
+        };
+      `,
+    },
+    {
+      code: `
+        class Quux {
+          // The size
+          size = 20;
+
+          // Internal
+          #a = 1;
+        }
+
+        export default Quux;
+      `,
+      errors: [
+        {
+          line: 3,
+          message: 'Line comments should be JSDoc-style.',
+        },
+      ],
+      options: [
+        {
+          publicOnly: true,
+        },
+      ],
+      output: `
+        class Quux {
+          /**
+           * The size
+           */
+          size = 20;
+
+          // Internal
+          #a = 1;
+        }
+
+        export default Quux;
+      `,
+    },
+    {
+      code: `
+        interface Quux {
+          // The size
+          size: number;
+        }
+
+        export type {Quux};
+      `,
+      errors: [
+        {
+          line: 3,
+          message: 'Line comments should be JSDoc-style.',
+        },
+      ],
+      languageOptions: {
+        parser: typescriptEslintParser,
+      },
+      options: [
+        {
+          publicOnly: true,
+        },
+      ],
+      output: `
+        interface Quux {
+          /**
+           * The size
+           */
+          size: number;
+        }
+
+        export type {Quux};
+      `,
+    },
+    {
+      code: `
+        exports.Quux = class {
+          // The size
+          size = 20;
+        };
+      `,
+      errors: [
+        {
+          line: 3,
+          message: 'Line comments should be JSDoc-style.',
+        },
+      ],
+      options: [
+        {
+          publicOnly: true,
+        },
+      ],
+      output: `
+        exports.Quux = class {
+          /**
+           * The size
+           */
+          size = 20;
+        };
+      `,
+    },
+    {
+      code: `
+        // The size
+        const size = getSize();
+
+        window.size = size;
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'Line comments should be JSDoc-style.',
+        },
+      ],
+      options: [
+        {
+          publicOnly: {
+            window: true,
+          },
+        },
+      ],
+      output: `
+        /**
+         * The size
+         */
+        const size = getSize();
+
+        window.size = size;
+      `,
+    },
+    {
+      code: `
+        // The size
+        var size = getSize();
+      `,
+      errors: [
+        {
+          line: 2,
+          message: 'Line comments should be JSDoc-style.',
+        },
+      ],
+      options: [
+        {
+          publicOnly: {
+            window: true,
+          },
+        },
+      ],
+      output: `
+        /**
+         * The size
+         */
+        var size = getSize();
+      `,
+    },
   ],
   valid: [
     {
@@ -1153,6 +1391,168 @@ export default /** @type {import('../index.js').TestCases} */ ({
       options: [
         {
           allowedPrefixes: [],
+        },
+      ],
+    },
+    {
+      code: `
+        export function example() {
+            /* Local implementation detail. */
+            const value = 1;
+
+            return value;
+        }
+      `,
+      options: [
+        {
+          publicOnly: true,
+        },
+      ],
+    },
+    {
+      code: `
+        // Not exported
+        const a = 1;
+
+        export const b = a;
+      `,
+      options: [
+        {
+          publicOnly: true,
+        },
+      ],
+    },
+    {
+      code: `
+        // Exported as ESM only
+        const a = 1;
+
+        export {a};
+      `,
+      options: [
+        {
+          publicOnly: {
+            esm: false,
+          },
+        },
+      ],
+    },
+    {
+      code: `
+        // Exported as CommonJS only
+        const a = 1;
+
+        module.exports.a = a;
+      `,
+      options: [
+        {
+          publicOnly: {
+            cjs: false,
+          },
+        },
+      ],
+    },
+    {
+      code: `
+        // Exported later
+        const a = 1;
+
+        export {a};
+      `,
+      options: [
+        {
+          publicOnly: {
+            ancestorsOnly: true,
+          },
+        },
+      ],
+    },
+    {
+      code: `
+        foo.Quux = class {
+          // Not exported
+          a = 1;
+        };
+      `,
+      options: [
+        {
+          publicOnly: true,
+        },
+      ],
+    },
+    {
+      code: `
+        namespace Quux {
+          // Not exported
+          export const a = 1;
+        }
+      `,
+      languageOptions: {
+        parser: typescriptEslintParser,
+      },
+      options: [
+        {
+          publicOnly: true,
+        },
+      ],
+    },
+    {
+      code: `
+        {
+          // Not exported
+          const a = 1;
+        }
+      `,
+      options: [
+        {
+          publicOnly: true,
+        },
+      ],
+    },
+    {
+      code: `
+        // Not exported
+        var size = getSize();
+
+        window.size = size;
+      `,
+      options: [
+        {
+          publicOnly: true,
+        },
+      ],
+    },
+    {
+      code: `
+        export function quux () {
+          class Quux {
+            // Not exported
+            a = 1;
+          }
+
+          // Not exported
+          var b = 1;
+        }
+      `,
+      options: [
+        {
+          publicOnly: {
+            window: true,
+          },
+        },
+      ],
+    },
+    {
+      code: `
+        // Not exported
+        const size = getSize();
+
+        foo.size = size;
+        foo({size});
+      `,
+      options: [
+        {
+          publicOnly: true,
         },
       ],
     },

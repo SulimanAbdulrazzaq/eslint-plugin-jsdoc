@@ -1,3 +1,4 @@
+import exportParser from '../exportParser.js';
 import {
   getSettings,
 } from '../iterateJsdoc.js';
@@ -56,6 +57,7 @@ const defaultOptions = {
   enableFixer: true,
   enforceJsdocLineStyle: 'multi',
   lineOrBlockStyle: 'both',
+  publicOnly: false,
 };
 
 /** @type {import('eslint').Rule.RuleModule} */
@@ -96,8 +98,17 @@ export default {
       enableFixer = defaultOptions.enableFixer,
       enforceJsdocLineStyle = defaultOptions.enforceJsdocLineStyle,
       lineOrBlockStyle = defaultOptions.lineOrBlockStyle,
+      publicOnly = defaultOptions.publicOnly,
       /* c8 ignore next -- Guard for ESLint versions that ignore meta.defaultOptions */
     } = context.options[0] ?? {};
+
+    /**
+     * @param {import('eslint').Rule.Node} node
+     * @returns {boolean}
+     */
+    const isSkippedAsNotPublic = (node) => {
+      return Boolean(publicOnly) && !exportParser.isPublicNode(publicOnly, node, sourceCode, settings);
+    };
 
     let reportingNonJsdoc = false;
 
@@ -389,7 +400,8 @@ export default {
         /** @type {string[]} */
         (allowedPrefixes).some((prefix) => {
           return startsWithPrefix(comment.value.trimStart(), prefix);
-        })
+        }) ||
+        isSkippedAsNotPublic(node)
       ) {
         return;
       }
@@ -445,7 +457,8 @@ export default {
         /** @type {string[]} */
         (allowedPrefixes).some((prefix) => {
           return startsWithPrefix(comment.value.trimStart(), prefix);
-        })
+        }) ||
+        isSkippedAsNotPublic(node)
       ) {
         return;
       }
@@ -666,6 +679,50 @@ Defaults to \`both\`.`,
               'block', 'line', 'both',
             ],
             type: 'string',
+          },
+          publicOnly: {
+            description: `This option will insist that only the comments of what is exported from
+the module are converted, such as an exported variable or function, or a field
+of an exported class, but not a variable within an exported function.
+May be a boolean or object. If set to \`true\`, the defaults below will be
+used. If unset, converting will not be limited to exports.
+
+This object supports the following optional boolean keys (\`false\` unless
+otherwise noted):
+
+- \`ancestorsOnly\` - Optimization to only check node ancestors to check if node is exported
+- \`esm\` - ESM exports are checked (Defaults to \`true\`)
+- \`cjs\` - CommonJS exports are checked (Defaults to \`true\`)
+- \`window\` - Window global exports are checked`,
+            oneOf: [
+              {
+                description: 'Whether to use the defaults of the object',
+                type: 'boolean',
+              },
+              {
+                additionalProperties: false,
+                description: 'Which exports to check',
+                properties: {
+                  ancestorsOnly: {
+                    description: 'Whether to only check node ancestors',
+                    type: 'boolean',
+                  },
+                  cjs: {
+                    description: 'Whether to check CommonJS exports',
+                    type: 'boolean',
+                  },
+                  esm: {
+                    description: 'Whether to check ESM exports',
+                    type: 'boolean',
+                  },
+                  window: {
+                    description: 'Whether to check window global exports',
+                    type: 'boolean',
+                  },
+                },
+                type: 'object',
+              },
+            ],
           },
         },
         type: 'object',

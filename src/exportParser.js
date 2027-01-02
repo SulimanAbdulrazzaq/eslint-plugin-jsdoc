@@ -497,6 +497,18 @@ const isModuleExports = (node) => {
 };
 
 /**
+ * `module.exports`, `module.exports.foo` or `exports.foo`
+ * @param {import('estree').Node} node
+ * @returns {boolean}
+ */
+const isCommonJsExport = (node) => {
+  return isModuleExports(node) || node.type === 'MemberExpression' && (
+    isModuleExports(node.object) ||
+    node.object.type === 'Identifier' && node.object.name === 'exports'
+  );
+};
+
+/**
  * Whether a top-level statement exports names which may be declared later in
  * the file: `export {foo}`, `export default foo`, `export default {foo}`,
  * `module.exports = {foo}`,
@@ -517,14 +529,7 @@ const isExportOfNames = (node) => {
         return false;
       }
 
-      const {
-        left,
-      } = node.expression;
-
-      return isModuleExports(left) || left.type === 'MemberExpression' && (
-        isModuleExports(left.object) ||
-        left.object.type === 'Identifier' && left.object.name === 'exports'
-      );
+      return isCommonJsExport(node.expression.left);
     }
 
     case /** @type {string} */ ('TSExportAssignment'): {
@@ -1301,8 +1306,106 @@ const isSkippedAsNotPublic = (publicOnly, node, sourceCode, settings) => {
   );
 };
 
+const exportsOfName = new Set([
+  'ExportDefaultDeclaration', 'ExportSpecifier', 'TSExportAssignment',
+]);
+
+/**
+ * Whether what is assigned to `left` is exported
+ * @param {import('estree').Node} left
+ * @param {import('./rules/requireJsdoc.js').RequireJsdocOpts} opt
+ * @returns {boolean}
+ */
+const isExportTarget = (left, opt) => {
+  return Boolean(opt.initModuleExports) && isCommonJsExport(left) ||
+    Boolean(opt.initWindow) && left.type === 'MemberExpression' &&
+      left.object.type === 'Identifier' && left.object.name === 'window';
+};
+
+/**
+ * Whether a name is exported where it is used, also within an object, e.g.,
+ *   `export {foo}`, `export default {foo}` or `module.exports = {bar: foo}`
+ * @param {import('eslint').Rule.Node} identifier
+ * @param {import('./rules/requireJsdoc.js').RequireJsdocOpts} opt
+ * @returns {boolean}
+ */
+const isNameExported = (identifier, opt) => {
+  let node = identifier;
+  let parent = /** @type {import('eslint').Rule.Node} */ (node.parent);
+  while (
+    [
+      'ObjectExpression', 'TSAsExpression', 'TSSatisfiesExpression',
+    ].includes(parent.type) ||
+    parent.type === 'Property' && parent.value === node
+  ) {
+    node = parent;
+    parent = /** @type {import('eslint').Rule.Node} */ (node.parent);
+  }
+
+  return Boolean(opt.esm) && exportsOfName.has(parent.type) ||
+    parent.type === 'AssignmentExpression' && parent.right === node && isExportTarget(parent.left, opt);
+};
+
+/**
+ * Whether `node` is exported, or is a part of something which is, such as a
+ *   field of a class. Unlike `isSkippedAsNotPublic`, which is for functions, this
+ *   also finds variables with any value, types, and their members.
+ * @param {boolean|{[key: string]: boolean|undefined}} publicOnly
+ * @param {import('eslint').Rule.Node} node
+ * @param {import('eslint').SourceCode} sourceCode
+ * @param {import('./iterateJsdoc.js').Settings} settings
+ * @returns {boolean}
+ */
+const isPublicNode = (publicOnly, node, sourceCode, settings) => {
+  if (!isSkippedAsNotPublic(publicOnly, node, sourceCode, settings)) {
+    return true;
+  }
+
+  const opt = getPublicOnlyOptions(publicOnly);
+  if (isPrivate(node) || opt.esm && isPublicByExport(node) === false) {
+    return false;
+  }
+
+  // The declaration at the top level which `node` is or belongs to
+  let declaration = node;
+  while (declaration.parent && ![
+    'Program', 'VariableDeclaration',
+  ].includes(declaration.parent.type)) {
+    declaration = declaration.parent;
+    if ([
+      'BlockStatement', 'StaticBlock', 'TSModuleBlock',
+    ].includes(declaration.type)) {
+      return false;
+    }
+  }
+
+  if (declaration.type === 'ExpressionStatement') {
+    return declaration.expression.type === 'AssignmentExpression' &&
+      isExportTarget(declaration.expression.left, opt);
+  }
+
+  // A global
+  if (
+    opt.initWindow && declaration.parent?.type === 'VariableDeclaration' &&
+    declaration.parent.kind === 'var' && declaration.parent.parent.type === 'Program'
+  ) {
+    return true;
+  }
+
+  return !opt.ancestorsOnly && sourceCode.scopeManager.getDeclaredVariables(declaration).some(({
+    references,
+  }) => {
+    return references.some(({
+      identifier,
+    }) => {
+      return isNameExported(/** @type {import('eslint').Rule.Node} */ (identifier), opt);
+    });
+  });
+};
+
 export default {
   getPublicOnlyOptions,
+  isPublicNode,
   isSkippedAsNotPublic,
   isUncommentedExport,
   parse,
