@@ -1100,6 +1100,51 @@ export default /** @type {import('../index.js').TestCases} */ ({
         },
       },
     },
+    {
+      code: `
+        /**
+         * @template T
+         * @param {T} value
+         */
+        function Box (value) {
+          this.value = value;
+        }
+
+        /**
+         * @returns {T}
+         */
+        Box.create = function () {};
+
+        /**
+         * @type {T}
+         */
+        Box.defaults.size = 5;
+
+        /**
+         * @returns {T}
+         */
+        Other.prototype.get = function () {};
+      `,
+      errors: [
+        {
+          line: 11,
+          message: 'The type \'T\' is undefined.',
+        },
+        {
+          line: 16,
+          message: 'The type \'T\' is undefined.',
+        },
+        {
+          line: 21,
+          message: 'The type \'T\' is undefined.',
+        },
+      ],
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
   ],
   valid: [
     {
@@ -3085,6 +3130,80 @@ export default /** @type {import('../index.js').TestCases} */ ({
       settings: {
         jsdoc: {
           mode: 'typescript',
+        },
+      },
+    },
+    {
+      code: `
+        /**
+         * @template T
+         * @param {T} value
+         */
+        function Box (value) {
+          this.value = value;
+        }
+
+        /**
+         * @returns {T}
+         */
+        Box.prototype.get = function () {
+          return this.value;
+        };
+
+        Box.prototype.set = /** @param {T} value */ function (value) {
+          this.value = value;
+        };
+      `,
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
+    {
+      code: `
+        (function () {
+          /**
+           * @template T
+           * @param {T} value
+           */
+          var Box = function (value) {
+            this.value = value;
+          };
+
+          Box.prototype = {
+            /** @type {T} */
+            value: null,
+            /** @returns {T} */
+            get () {
+              return this.value;
+            },
+          };
+        })();
+      `,
+      settings: {
+        jsdoc: {
+          mode: 'typescript',
+        },
+      },
+    },
+    {
+      code: `
+        /**
+         * @constructor
+         * @template K, V
+         */
+        structs.Map = function () {};
+
+        /**
+         * @param {K} key
+         * @return {V}
+         */
+        structs.Map.prototype.get = function (key) {};
+      `,
+      settings: {
+        jsdoc: {
+          mode: 'closure',
         },
       },
     },
