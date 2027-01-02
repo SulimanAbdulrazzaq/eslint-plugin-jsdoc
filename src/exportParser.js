@@ -1039,8 +1039,9 @@ const accessibilityNodes = new Set([
 const isPrivate = (node) => {
   return accessibilityNodes.has(node.type) &&
     (
-      'accessibility' in node &&
-      node.accessibility !== 'public' && node.accessibility !== undefined
+      // `null` in Oxlint if there is none
+      'accessibility' in node && Boolean(node.accessibility) &&
+      node.accessibility !== 'public'
     ) ||
   'key' in node &&
     node.key.type === 'PrivateIdentifier';
