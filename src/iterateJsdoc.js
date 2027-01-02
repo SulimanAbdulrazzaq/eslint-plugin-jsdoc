@@ -1125,6 +1125,12 @@ const makeUtils = () => {
           ];
         }
 
+        // As with `enableFixer: false`; ESLint would apply the fix on each
+        //   pass, and warn about circular fixes
+        if (!extraFix && replacement === sourceCode.getText(jsdocNode)) {
+          return null;
+        }
+
         return [
           fixer.replaceText(jsdocNode, replacement),
           ...(extraFix ? [
