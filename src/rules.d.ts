@@ -621,6 +621,44 @@ export interface Rules {
            * Defaults to `both`.
            */
           lineOrBlockStyle?: "block" | "line" | "both";
+          /**
+           * This option will insist that only the comments of what is exported from
+           * the module are converted, such as an exported variable or function, or a field
+           * of an exported class, but not a variable within an exported function.
+           * May be a boolean or object. If set to `true`, the defaults below will be
+           * used. If unset, converting will not be limited to exports.
+           *
+           * This object supports the following optional boolean keys (`false` unless
+           * otherwise noted):
+           *
+           * - `ancestorsOnly` - Optimization to only check node ancestors to check if node is exported
+           * - `esm` - ESM exports are checked (Defaults to `true`)
+           * - `cjs` - CommonJS exports are checked (Defaults to `true`)
+           * - `window` - Window global exports are checked
+           */
+          publicOnly?:
+            | boolean
+            /**
+             * Which exports to check
+             */
+            | {
+                /**
+                 * Whether to only check node ancestors
+                 */
+                ancestorsOnly?: boolean;
+                /**
+                 * Whether to check CommonJS exports
+                 */
+                cjs?: boolean;
+                /**
+                 * Whether to check ESM exports
+                 */
+                esm?: boolean;
+                /**
+                 * Whether to check window global exports
+                 */
+                window?: boolean;
+              };
         }
       ];
 
