@@ -1150,7 +1150,11 @@ export default iterateJsdoc(({
       return;
     }
 
-    const allComments = context.sourceCode.getAllComments();
+    const {
+      // @ts-expect-error ESLint < 8.40
+      sourceCode = /** @type {import('eslint').SourceCode} */ (context.getSourceCode()),
+    } = context;
+    const allComments = sourceCode.getAllComments();
     const comments = allComments
       .filter((comment) => {
         return (/^\*[^*]/v).test(comment.value);
